@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from reelskit.cli import console
-from reelskit.cli.arguments import Commands
+from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, engine_file, read_json, resolve
 from reelskit.film import spec as film
@@ -119,7 +119,7 @@ def register(commands: Commands) -> None:
     render.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
     render.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
     render.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
-    render.add_argument("--workers", type=int, default=6, help="browsers used for motion.json (default: 6)")
+    render.add_argument("--workers", type=positive, default=6, help="browsers used for motion.json (default: 6)")
     render.set_defaults(handler=_render)
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of a motion.json film")

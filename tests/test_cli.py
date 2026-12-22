@@ -48,6 +48,13 @@ class CommandTests(unittest.TestCase):
                     self.assertEqual(main([command, str(project)]), code)
                     self.assertRegex(self.errors.getvalue(), rf"motion\.json: {field} must be a (whole )?number")
 
+    def test_render_needs_at_least_one_worker(self) -> None:
+        for value in ("0", "-2", "two"):
+            with self.subTest(value=value), self.assertRaises(SystemExit) as stopped:
+                main(["render", "missing", "--workers", value])
+            self.assertEqual(stopped.exception.code, 2)
+        self.assertEqual(self.errors.getvalue().count("argument --workers: must be a whole number, 1 or more"), 3)
+
     def test_recommendation_explains_itself_and_respects_the_project(self) -> None:
         main(["init", "match", "--content", "sport"])
         project = str(workspace.PROJECTS / "match")

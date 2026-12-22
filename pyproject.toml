@@ -55,5 +55,5 @@ patch = ["subprocess"]
 source_pkgs = ["reelskit"]
 
 [tool.coverage.report]
-fail_under = 75
+fail_under = 80
 exclude_also = ["if __name__ == .__main__.:"]

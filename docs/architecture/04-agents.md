@@ -23,6 +23,8 @@ description: >-
 
 ## Copies for Claude Code
 
+A sync makes the copies match the source: skills and files that you removed from `.agents/skills` also disappear from the agent folder. It keeps a list of the files it wrote in `.reels-sync.json` and never changes or deletes anything else there. When you already have your own skill with the same name, the sync stops and tells you.
+
 `TARGETS` in `src/reelskit/agents/sync.py` maps an agent to its folder. The value `None` means the agent reads the source directly.
 Copies are in `.gitignore`, so only the source reaches the repository. The command refuses to copy when a skill has a broken header.
 

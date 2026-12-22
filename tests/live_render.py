@@ -4,7 +4,7 @@ import subprocess
 import time
 import unittest
 
-from live_support import LiveTestCase, probe, raw_picture
+from live_support import LiveTestCase, picture_distance, probe, raw_picture, sound_start
 from support import ROOT
 
 SCORE = """
@@ -16,6 +16,17 @@ def compose():
     for beat in range(4):
         track.add(synth.kick(), beat * 0.5)
         track.add(synth.pluck(60 + beat), beat * 0.5 + 0.25)
+    return mix.master(track.data)
+"""
+
+
+CLICK = """
+from reelskit.sound import mix, synth
+
+
+def compose():
+    track = mix.Bus(2.0)
+    track.add(synth.kick(), 1.2)
     return mix.master(track.data)
 """
 
@@ -53,6 +64,19 @@ class TextFilmTests(LiveTestCase):
         empty = raw_picture(out, 1, (180, 40), "iw:ih*200/1920:0:ih*1200/1920")
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
+
+    def test_preview_matches_the_same_part_of_the_film(self) -> None:
+        self.write("work/projects/text/data/film.json", self.film)
+        self.reels("render", self.project, "--quality", "draft")
+        full = self.project / "out/text.mp4"
+        before = full.read_bytes()
+        self.reels("render", self.project, "--quality", "draft", "--from", "1.5", "--to", "3")
+        preview = self.project / "out/text.preview.mp4"
+        self.assertEqual(full.read_bytes(), before)
+        self.assertEqual(probe(preview)["video"]["nb_frames"], "45")
+        for moment in (0.1, 0.4, 0.6, 1.4):
+            distance = picture_distance((preview, moment), (full, moment + 1.5))
+            self.assertLess(distance, 2, f"other picture at {moment} s")
 
     def test_special_characters_are_drawn_as_written(self) -> None:
         texts = ("100%", "a%b", "a\\b", "a:b", "it's", "%{pts}", "a,b;c[d]")
@@ -95,8 +119,22 @@ class MotionFilmTests(LiveTestCase):
         streams = probe(out)
         self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (720, "60"))
         self.assertEqual(streams["audio"]["channels"], 2)
-        first, last = (raw_picture(out, moment, (90, 160)) for moment in (0, 1.5))
-        self.assertGreater(sum(abs(a - b) for a, b in zip(first, last, strict=True)) / len(first), 2)
+        self.assertGreater(picture_distance((out, 0), (out, 1.5)), 2)
+
+    def test_preview_keeps_picture_and_sound_in_sync(self) -> None:
+        score = "work/projects/motion/film/score.py"
+        self.write(score, CLICK)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2, "score": score})
+        options = ("--quality", "draft", "--size", "720p", "--workers", "2")
+        self.reels("render", self.project, *options)
+        self.reels("render", self.project, *options, "--from", "0.4", "--to", "1.6")
+        full, preview = self.project / "out/motion.mp4", self.project / "out/motion.preview.mp4"
+        self.assertEqual(probe(preview)["video"]["nb_frames"], "36")
+        for moment in (0, 0.3, 0.6, 1.1):
+            shift = picture_distance((preview, moment), (full, moment + 0.4))
+            self.assertLess(shift, 1.5, f"other picture at {moment} s")
+        self.assertAlmostEqual(sound_start(full), 1.2, delta=0.02)
+        self.assertAlmostEqual(sound_start(preview), 0.8, delta=0.02)
 
     def test_review_sheet_has_every_requested_frame(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})

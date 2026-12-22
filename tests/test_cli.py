@@ -9,6 +9,7 @@ from unittest import mock
 
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
@@ -109,13 +110,30 @@ class RenderEventTests(unittest.TestCase):
         path = workspace.PROJECTS / "reel" / "data" / "film.json"
         path.write_text(json.dumps(film | {"scenes": [scene()]}), encoding="utf-8")
 
-    def render(self, outcome: Any) -> list[dict[str, Any]]:
+    def render(self, outcome: Any, *options: str) -> list[dict[str, Any]]:
         with (
             mock.patch.object(FfmpegProvider, "available", return_value=True),
-            mock.patch.object(FfmpegProvider, "render", side_effect=outcome),
+            mock.patch.object(FfmpegProvider, "render", side_effect=outcome) as self.job,
         ):
-            self.code = main(["render", str(workspace.PROJECTS / "reel"), "--skip-loudness"])
+            self.code = main(["render", str(workspace.PROJECTS / "reel"), "--skip-loudness", *options])
         return EventLog(workspace.EVENTS).read()
+
+    def test_preview_goes_to_its_own_file(self) -> None:
+        full = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        events = self.render(lambda *arguments: arguments[2], "--from", "1", "--to", "3", "--fps", "30")
+        self.assertEqual(self.code, 0)
+        self.assertEqual(self.job.call_args.args[2], full.with_name("reel.preview.mp4"))
+        self.assertEqual(self.job.call_args.args[-1], Span(30, 90, 30))
+        details = events[-1]["properties"]
+        self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
+
+    def test_preview_refuses_the_full_file_and_a_wrong_range(self) -> None:
+        full = str(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        for options in (("--from", "1", "--out", full), ("--from", "4", "--to", "9"), ("--to", "0")):
+            with self.subTest(options=options):
+                self.assertEqual(self.render(None, *options), [])
+                self.assertEqual(self.code, 2)
+                self.job.assert_not_called()
 
     def test_failed_render_is_recorded_without_the_message(self) -> None:
         events = self.render([RuntimeError("ffmpeg failed: C:/Users/someone/film.mp4")])

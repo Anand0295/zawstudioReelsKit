@@ -14,6 +14,7 @@ from typing import BinaryIO, cast
 
 from reelskit.delivery.encoding import video_arguments
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
+from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
@@ -54,14 +55,14 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path)
         raise MotionError(errors.decode("utf-8", "replace")[-1500:])
 
 
-def _capture(spec: MotionSpec, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
-    """Render all frames with several browsers that pull small chunks from a shared queue."""
+def _capture(spec: MotionSpec, frames: range, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
+    """Render the frames with several browsers that pull small chunks from a shared queue."""
     from playwright.sync_api import sync_playwright
 
-    starts = range(0, spec.frames, CHUNK_FRAMES)
-    targets = [folder / f"{start:06d}.mp4" for start in starts]
-    jobs: queue.SimpleQueue[tuple[int, Path]] = queue.SimpleQueue()
-    for job in zip(starts, targets, strict=True):
+    chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
+    targets = [folder / f"{chunk.start:06d}.mp4" for chunk in chunks]
+    jobs: queue.SimpleQueue[tuple[range, Path]] = queue.SimpleQueue()
+    for job in zip(chunks, targets, strict=True):
         jobs.put(job)
     failures: list[Exception] = []
 
@@ -71,8 +72,8 @@ def _capture(spec: MotionSpec, root: Path, folder: Path, workers: int, scale: fl
                 camera = Camera(playwright, url, spec, scale)
                 with contextlib.suppress(queue.Empty):
                     while not failures:
-                        start, target = jobs.get_nowait()
-                        _encode_chunk(camera, range(start, min(start + CHUNK_FRAMES, spec.frames)), spec, target)
+                        chunk, target = jobs.get_nowait()
+                        _encode_chunk(camera, chunk, spec, target)
                 camera.close()
         except Exception as error:
             failures.append(error)
@@ -104,23 +105,25 @@ def render(
     size: Size = SIZES["1080p"],
     quality: Quality = QUALITIES["standard"],
     workers: int = 6,
+    span: Span | None = None,
 ) -> Path:
-    """Render the animated film with its soundtrack to a social-ready MP4."""
+    """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
+    span = span or Span(0, spec.frames, spec.fps)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="reels-") as temporary:
         folder = Path(temporary)
         audio = _compose_score(spec, root, folder / "score.wav")
-        segments = _capture(spec, root, folder, workers, size.scale)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale)
         listing = folder / "segments.txt"
         listing.write_text("".join(f"file '{segment.as_posix()}'\n" for segment in segments), encoding="utf-8")
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(listing)]
         if audio is not None:
-            command += ["-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
+            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
         picture = f"scale={size.width}:{size.height}:out_color_matrix=bt709:out_range=tv,format=yuv420p"
         command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
         command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
-        command += ["-t", str(spec.duration), "-movflags", "+faststart", str(out)]
+        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(out)]
         _run(command)
     return out
 

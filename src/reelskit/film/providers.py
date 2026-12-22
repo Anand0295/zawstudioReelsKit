@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Protocol
 
 from reelskit.delivery.profiles import Quality, Size
+from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
 from reelskit.film.spec import FilmSpec
 
@@ -16,7 +17,9 @@ class RenderProvider(Protocol):
 
     def available(self) -> bool: ...
 
-    def render(self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path: ...
+    def render(
+        self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
+    ) -> Path: ...
 
 
 class FfmpegProvider:
@@ -25,8 +28,10 @@ class FfmpegProvider:
     def available(self) -> bool:
         return shutil.which("ffmpeg") is not None
 
-    def render(self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path:
-        return ffmpeg.render(spec, root, out, size, quality)
+    def render(
+        self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
+    ) -> Path:
+        return ffmpeg.render(spec, root, out, size, quality, span)
 
 
 PROVIDERS: dict[str, RenderProvider] = {FfmpegProvider.name: FfmpegProvider()}

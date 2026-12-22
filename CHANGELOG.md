@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `reels render --from 4 --to 8`: renders one part of a film with its sound to a separate preview file.
 - `reels doctor`: checks Python, ffmpeg, the motion packages, Chromium and write access, and prints the install command for each missing part.
 - `motion` engine: films from `data/motion.json` with HTML, SVG and WebGL animation, motion blur and up to 60 fps.
 - `reels recommend`: suggests fps and size from the content type, the platform and the footage, with reasons.

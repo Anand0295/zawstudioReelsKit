@@ -20,6 +20,7 @@ flowchart LR
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
+| `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels loudness <file>` | sound | measures integrated loudness |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |

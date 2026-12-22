@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
 import unittest
+from array import array
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +34,20 @@ def raw_picture(file: Path, moment: float, size: tuple[int, int], crop: str = ""
     command = ["ffmpeg", "-v", "error", "-ss", str(moment), "-i", str(file)]
     command += ["-frames:v", "1", "-vf", filters, "-f", "rawvideo", "-"]
     return subprocess.run(command, capture_output=True, check=True).stdout
+
+
+def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> float:
+    """Return the mean difference between two moments of two films, from 0 to 255."""
+    pictures = (raw_picture(file, moment, (90, 160)) for file, moment in (first, second))
+    return statistics.fmean(abs(a - b) for a, b in zip(*pictures, strict=True))
+
+
+def sound_start(file: Path) -> float:
+    """Return the second at which the sound first reaches a tenth of its peak."""
+    command = ["ffmpeg", "-v", "error", "-i", str(file), "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]
+    samples = array("h", subprocess.run(command, capture_output=True, check=True).stdout)
+    limit = max(map(abs, samples)) / 10
+    return next(index for index, value in enumerate(samples) if abs(value) >= limit) / 8000
 
 
 def probe(file: Path) -> dict[str, dict[str, Any]]:

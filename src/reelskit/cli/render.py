@@ -10,7 +10,7 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, engine_file, read_json, resolve
-from reelskit.delivery.timing import require_moment
+from reelskit.delivery.timing import Span, choose_span, require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import validate_film
@@ -52,7 +52,7 @@ def _failure_reason(error: BaseException) -> str:
     return next((reason for kind, reason in FAILURE_REASONS if isinstance(error, kind)), "unexpected error")
 
 
-def _logged(project: str, provider: str, settings: Settings, job: Callable[[], Path]) -> Path:
+def _logged(project: str, provider: str, settings: Settings, span: Span | None, job: Callable[[], Path]) -> Path:
     """Run a render and record how it started and ended."""
     details: dict[str, str | int | float | bool] = {
         "provider": provider,
@@ -60,6 +60,8 @@ def _logged(project: str, provider: str, settings: Settings, job: Callable[[], P
         "size": settings.size.name,
         "quality": settings.quality.name,
     }
+    if span is not None:
+        details |= {"preview": True, "from": span.start, "to": span.start + span.duration}
     log = EventLog(Path.cwd() / workspace.EVENTS)
     log.append(Event("render_started", project, details))
     started = time.monotonic()
@@ -74,6 +76,10 @@ def _logged(project: str, provider: str, settings: Settings, job: Callable[[], P
     return result
 
 
+def _is_preview(args: argparse.Namespace) -> bool:
+    return args.start is not None or args.end is not None
+
+
 def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
     root = Path.cwd()
     spec = replace(motion.load_spec(path), fps=settings.fps)
@@ -81,12 +87,13 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
         spec = replace(spec, samples=settings.quality.samples(spec.fps, spec.shutter))
     if problems := motion.problems(spec, root):
         raise ValueError("; ".join(problems))
+    span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
     size, quality, workers = settings.size, settings.quality, args.workers
 
     def job() -> Path:
-        return motion_render.render(spec, root, out, size=size, quality=quality, workers=workers)
+        return motion_render.render(spec, root, out, size=size, quality=quality, workers=workers, span=span)
 
-    _logged(args.project_dir.name, "motion", settings, job)
+    _logged(args.project_dir.name, "motion", settings, span, job)
     return None if spec.score is None else spec.audio_lufs
 
 
@@ -98,9 +105,25 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     provider = get_provider(args.provider or spec.provider)
     if not provider.available():
         raise RuntimeError(f"provider {provider.name} is not available on this computer")
-    size, quality = settings.size, settings.quality
-    _logged(args.project_dir.name, provider.name, settings, lambda: provider.render(spec, root, out, size, quality))
+    span = choose_span(args.start, args.end, spec.duration_s, spec.fps) if _is_preview(args) else None
+
+    def job() -> Path:
+        return provider.render(spec, root, out, settings.size, settings.quality, span)
+
+    _logged(args.project_dir.name, provider.name, settings, span, job)
     return spec.audio_lufs
+
+
+def _output(args: argparse.Namespace) -> Path:
+    """Choose the MP4 file. A preview never replaces the full render."""
+    folder, name = args.project_dir / "out", args.project_dir.name
+    full: Path = folder / f"{name}.mp4"
+    if not _is_preview(args):
+        return args.out or full
+    out: Path = args.out or folder / f"{name}.preview.mp4"
+    if out.resolve() == full.resolve():
+        raise ValueError(f"a preview cannot replace the full render {full}, choose another --out")
+    return out
 
 
 def _render(args: argparse.Namespace) -> int:
@@ -108,13 +131,16 @@ def _render(args: argparse.Namespace) -> int:
     path = engine_file(project)
     if path is None:
         raise FileNotFoundError(f"no motion.json or film.json in {project / 'data'}")
+    out = _output(args)
     settings = resolve(project, Choice(args.fps, args.size, args.quality))
     print(f"Settings: {settings}")
     for conflict in settings.platform.conflicts(settings.size):
         print(f"Note: {conflict}.")
-    out = args.out or project / "out" / f"{project.name}.mp4"
     engine = _render_motion if path.name == "motion.json" else _render_film
     loudness = engine(args, path, out, settings)
+    if _is_preview(args):
+        print("Note: file size and loudness are checked only for the whole film.")
+        return 0
     code = _report_file_size(out, settings.platform)
     return code if args.skip_loudness or loudness is None else max(code, _report_loudness(out, loudness))
 
@@ -143,6 +169,8 @@ def register(commands: Commands) -> None:
     render.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
     render.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
     render.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
+    render.add_argument("--from", dest="start", type=float, metavar="SECOND", help="render a preview from this moment")
+    render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
     render.add_argument("--workers", type=positive, default=6, help="browsers used for motion.json (default: 6)")
     render.set_defaults(handler=_render)
 

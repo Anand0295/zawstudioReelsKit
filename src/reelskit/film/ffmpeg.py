@@ -7,6 +7,7 @@ from pathlib import Path
 
 from reelskit.delivery.encoding import video_arguments
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
+from reelskit.delivery.timing import Span
 from reelskit.film.spec import FilmSpec
 
 LINE_SPACING = 1.2
@@ -74,28 +75,22 @@ def build_filter_graph(spec: FilmSpec) -> str:
 
 
 def build_command(
-    spec: FilmSpec, out: Path, size: Size = SIZES["1080p"], quality: Quality = QUALITIES["standard"]
+    spec: FilmSpec,
+    out: Path,
+    size: Size = SIZES["1080p"],
+    quality: Quality = QUALITIES["standard"],
+    span: Span | None = None,
 ) -> list[str]:
+    """Build the render command. A span is cut after the filters, so its sound is as loud as in the whole film."""
     spec = spec.scaled(size.scale)
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     if spec.logo is not None:
         command += ["-framerate", str(spec.fps), "-loop", "1", "-i", LOGO_FILE]
     command += ["-filter_complex", build_filter_graph(spec), "-map", "[vout]", "-map", "[aout]"]
     command += video_arguments(spec.fps, size, quality)
-    command += [
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
-        "-t",
-        f"{spec.duration_s:g}",
-        "-movflags",
-        "+faststart",
-        str(out),
-    ]
-    return command
+    command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
+    return [*command, "-movflags", "+faststart", str(out)]
 
 
 def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
@@ -109,7 +104,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
 
 
-def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path:
+def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
     out = out.resolve()
@@ -118,7 +113,7 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) 
         folder = Path(temporary)
         _collect_inputs(spec, root, folder)
         result = subprocess.run(
-            build_command(spec, out, size, quality),
+            build_command(spec, out, size, quality, span),
             cwd=folder,
             capture_output=True,
             text=True,

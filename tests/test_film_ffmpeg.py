@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 
 from reelskit.delivery.profiles import QUALITIES, SIZES
+from reelskit.delivery.timing import Span
 from reelskit.film.ffmpeg import LINE_SPACING, build_command, build_filter_graph
 from reelskit.film.providers import get_provider
 from support import film_spec, scene
@@ -60,6 +61,13 @@ class CommandTests(unittest.TestCase):
         command = " ".join(build_command(spec, Path("out.mp4"), SIZES["4k"], QUALITIES["master"]))
         for part in ("s=2160x3840", "drawbox=x=260:y=1240:w=280:h=16", "fontsize=180", "-crf 12", "-maxrate 68M"):
             self.assertIn(part, command)
+
+    def test_span_is_cut_after_the_filters(self) -> None:
+        command = build_command(film_spec(), Path("out.mp4"), span=Span(120, 240, 30))
+        cut = command.index("-ss")
+        self.assertEqual(command[cut : cut + 4], ["-ss", "4.000000", "-t", "4.000000"])
+        self.assertGreater(cut, command.index("-filter_complex"))
+        self.assertNotIn("-ss", build_command(film_spec(), Path("out.mp4")))
 
     def test_logo_input_is_added_only_when_needed(self) -> None:
         self.assertNotIn("-loop", build_command(film_spec(), Path("out.mp4")))

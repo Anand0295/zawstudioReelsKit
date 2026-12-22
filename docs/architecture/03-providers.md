@@ -12,8 +12,13 @@ class RenderProvider(Protocol):
 
     def available(self) -> bool: ...
 
-    def render(self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path: ...
+    def render(
+        self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
+    ) -> Path: ...
 ```
+
+`span` is a range of whole frames for `reels render --from --to`. The sound is cut at the same frames as the picture,
+and its loudness is set for the whole film first, so a quiet part stays quiet in the preview.
 
 Both engines take their encoder settings from `delivery/encoding.py`: H.264 High, `yuv420p`, CRF and preset from the quality,
 a bitrate cap from the size, a keyframe every two seconds with closed GOPs, 48 kHz audio and `+faststart`.

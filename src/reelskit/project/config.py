@@ -8,6 +8,7 @@ from reelskit.delivery import settings
 from reelskit.delivery.profiles import AUTO
 from reelskit.motion import spec as motion
 from reelskit.project.margins import Element, violations
+from reelskit.schema import SpecError
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
 REQUIRED_KEYS = ("slug", "format", "resolution", "fps", "duration_s", "loudness_lufs", "elements")
@@ -59,8 +60,8 @@ def _motion_problems(path: Path) -> list[str]:
         return []
     try:
         return motion.problems(motion.load_spec(path), Path.cwd())
-    except ValueError as error:
-        return [str(error)]
+    except SpecError as error:
+        return error.problems
 
 
 def check_project(project_dir: Path) -> list[str]:

@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +34,19 @@ class CommandTests(unittest.TestCase):
     def test_render_explains_a_missing_spec(self) -> None:
         self.assertEqual(main(["render", "missing"]), 2)
         self.assertIn("no motion.json or film.json", self.errors.getvalue())
+
+    def test_check_and_render_name_the_same_wrong_field(self) -> None:
+        main(["init", "reel"])
+        project = workspace.PROJECTS / "reel"
+        for field, value in (("duration", "10"), ("duration", None), ("fps", [30]), ("fps", "abc"), ("fps", None)):
+            with self.subTest(field=field, value=value):
+                content = {"page": "a.html", "duration": 1, field: value}
+                (project / "data" / "motion.json").write_text(json.dumps(content), encoding="utf-8")
+                for command, code in (("check", 1), ("render", 2)):
+                    self.errors.seek(0)
+                    self.errors.truncate()
+                    self.assertEqual(main([command, str(project)]), code)
+                    self.assertRegex(self.errors.getvalue(), rf"motion\.json: {field} must be a (whole )?number")
 
     def test_recommendation_explains_itself_and_respects_the_project(self) -> None:
         main(["init", "match", "--content", "sport"])

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +20,7 @@ from reelskit.delivery.profiles import (
     parse_size,
     pick,
 )
+from reelskit.schema import SpecError, read_object
 from reelskit.standards import FRAME_RATES
 
 ENGINE_FILES = ("motion.json", "film.json")
@@ -52,12 +52,7 @@ class Settings:
 
 def read_json(path: Path) -> dict[str, Any]:
     """Read a JSON object. A missing file counts as empty."""
-    if not path.is_file():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"{path.name} must hold a JSON object")
-    return data
+    return read_object(path) if path.is_file() else {}
 
 
 def engine_file(project: Path) -> Path | None:
@@ -112,6 +107,8 @@ def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Sett
         raise ValueError(f"reel.json: {'; '.join(found)}")
     path = engine_file(project)
     engine = read_json(path) if path else {}
+    if path and not isinstance(engine.get("fps", 0), (int, float)):
+        raise SpecError([f"{path.name}: fps must be a whole number"])
     quality = pick(QUALITIES, choice.quality or str(config.get("quality", "standard")), "quality")
 
     fps, fps_source = _first(

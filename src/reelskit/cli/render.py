@@ -81,6 +81,10 @@ def _is_preview(args: argparse.Namespace) -> bool:
     return args.start is not None or args.end is not None
 
 
+def _measures_loudness(args: argparse.Namespace) -> bool:
+    return not args.skip_loudness and not _is_preview(args)
+
+
 def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
     root = Path.cwd()
     spec = replace(motion.load_spec(path), fps=settings.fps)
@@ -95,7 +99,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
         return motion_render.render(spec, root, out, size=size, quality=quality, workers=workers, span=span)
 
     _logged(args.project_dir.name, "motion", settings, span, job)
-    return None if spec.score is None else spec.audio_lufs
+    return spec.audio_lufs if spec.score is not None and _measures_loudness(args) else None
 
 
 def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
@@ -111,7 +115,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(args.project_dir.name, provider.name, settings, span, job)
-    return spec.expected_lufs if has_sound(out) else None
+    return spec.expected_lufs if _measures_loudness(args) and has_sound(out) else None
 
 
 def _output(args: argparse.Namespace) -> Path:
@@ -142,7 +146,7 @@ def _render(args: argparse.Namespace) -> int:
         print("Note: file size and loudness are checked only for the whole film.")
         return 0
     code = _report_file_size(out, settings.platform)
-    return code if args.skip_loudness or loudness is None else max(code, _report_loudness(out, loudness))
+    return code if loudness is None else max(code, _report_loudness(out, loudness))
 
 
 def _frames(args: argparse.Namespace) -> int:

@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from reelskit.integrations.webhooks import (
     SIGNATURE_HEADER,
     TOLERANCE_S,
+    SignatureError,
     WebhookError,
     make_server,
     parse_event,
@@ -28,6 +29,17 @@ class SignatureTests(unittest.TestCase):
     def test_wrong_secret_is_rejected(self) -> None:
         with self.assertRaisesRegex(WebhookError, "does not match"):
             verify(b"other-secret-0123456789", BODY, sign(SECRET, BODY, NOW), now=NOW)
+
+    def test_malformed_signatures_are_rejected(self) -> None:
+        headers = ("", "x", "t=,v1=", f"t={NOW}", "v1=ab", f"t={NOW},v1=", f"t={NOW},v1=é", f"t={NOW},v1=\udcff")
+        for header in (*headers, "t=now,v1=ab", f"t={'9' * 5000},v1=ab"):
+            with self.subTest(header=header[:30]), self.assertRaises(SignatureError):
+                verify(SECRET, BODY, header, now=NOW)
+
+    def test_unreadable_bodies_are_rejected(self) -> None:
+        for body in (b"", b"\xff", b"[]", b'{"type": ["render.finished"], "data": 1}', b"[" * 60_000):
+            with self.subTest(body=body[:30]), self.assertRaises(WebhookError):
+                parse_event(body)
 
     def test_stale_timestamp_is_rejected(self) -> None:
         with self.assertRaisesRegex(WebhookError, "possible replay"):
@@ -62,6 +74,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.post(BODY, ""), 401)
         self.assertEqual(self.post(b"{", sign(SECRET, b"{", int(time.time()))), 400)
         self.assertEqual(self.received, [])
+
+    def test_non_ascii_signature_gets_a_reply(self) -> None:
+        self.assertEqual(self.post(BODY, f"t={int(time.time())},v1=é"), 401)
 
     def test_public_bind_is_refused(self) -> None:
         with self.assertRaises(ValueError):

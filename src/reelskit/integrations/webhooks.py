@@ -44,16 +44,16 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
     if abs(current - timestamp) > tolerance:
         raise SignatureError("the signature is outside the time window (possible replay)")
     expected = sign(secret, body, timestamp).split("v1=", 1)[1]
-    if not hmac.compare_digest(expected, received):
+    if not hmac.compare_digest(expected.encode(), received.encode(errors="replace")):
         raise SignatureError("the signature does not match")
 
 
 def parse_event(body: bytes) -> dict[str, Any]:
     try:
         event = json.loads(body)
-    except json.JSONDecodeError as error:
-        raise WebhookError(f"the body is not valid JSON: {error.msg}") from None
-    if not isinstance(event, dict) or event.get("type") not in ALLOWED_TYPES or "data" not in event:
+    except ValueError, RecursionError:
+        raise WebhookError("the body is not valid JSON") from None
+    if not isinstance(event, dict) or str(event.get("type")) not in ALLOWED_TYPES or "data" not in event:
         raise WebhookError("unknown event type or missing data field")
     return event
 

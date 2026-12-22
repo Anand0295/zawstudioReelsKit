@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- The webhook answers 401 to a signature with non-ASCII characters and 400 to a body that is not UTF-8, instead of closing the connection.
 - A failed or stopped render writes `render_failed` with the engine, the time and a short reason. Finished renders also record their time.
 - `reels events --last 0` is refused instead of printing the whole log.
 - `reels render --workers` refuses zero and negative numbers before the render starts.

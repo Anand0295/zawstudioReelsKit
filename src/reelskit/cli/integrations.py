@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.cli import console
-from reelskit.cli.arguments import Commands
+from reelskit.cli.arguments import Commands, positive
 from reelskit.integrations.events import Event, EventLog
 from reelskit.integrations.tokens import load_token
 from reelskit.integrations.webhooks import make_server
@@ -41,7 +41,7 @@ def _serve(args: argparse.Namespace) -> int:
 
 def register(commands: Commands) -> None:
     events = commands.add_parser("events", help="show the latest analytics events")
-    events.add_argument("--last", type=int, default=20)
+    events.add_argument("--last", type=positive, default=20)
     events.set_defaults(handler=_events)
 
     webhook = commands.add_parser("webhook", help="webhooks").add_subparsers(dest="action", required=True)

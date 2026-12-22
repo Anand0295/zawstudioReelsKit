@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- `reels events --last 0` is refused instead of printing the whole log.
 - `reels render --workers` refuses zero and negative numbers before the render starts.
 - Mastering silence returns silence, and sound shorter than 0.4 s can be measured. Both returned NaN before.
 - `reels assets scan` gives every file its own id, also when names repeat.

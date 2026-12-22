@@ -7,6 +7,7 @@ from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
 
 
@@ -71,6 +72,15 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(main(["profiles"]), 0)
         for name in ("gaming", "talking-head", "4k", "master", "youtube"):
             self.assertIn(name, self.output.getvalue())
+
+    def test_events_show_only_the_requested_number(self) -> None:
+        log = EventLog(workspace.EVENTS)
+        for name in ("one", "two", "three"):
+            log.append(Event("render_started", name))
+        self.assertEqual(main(["events", "--last", "2"]), 0)
+        self.assertNotIn("one", self.output.getvalue())
+        with self.assertRaises(SystemExit):
+            main(["events", "--last", "0"])
 
     def test_events_are_empty_at_first(self) -> None:
         self.assertEqual(main(["events"]), 0)

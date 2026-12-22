@@ -4,10 +4,11 @@ The interface is the terminal, because the agent and the human work in the same 
 
 ## Rules
 
-1. **Text labels:** `[OK]` and `[FAIL]`. No emoji, because a Windows console may not show them.
+1. **Text labels:** `[OK]`, `[FAIL]` and `[WARN]`. No emoji, because a Windows console may not show them.
+   A warning asks a person to look at something and does not change the exit code.
 2. **One message per line.** The result first, then the detail.
 3. **An error says what to do.** A missing token names the variable to set.
-4. **Failures go to standard error**, except for summaries such as `reels ci`.
+4. **Failures and warnings go to standard error**, except for summaries such as `reels ci`.
 5. **Machine output only where needed.** `reels events` prints JSON Lines.
 6. **Exit codes:** `0` success, `1` a check failed, `2` wrong usage or a missing program.
 7. **Plain English** without jargon.

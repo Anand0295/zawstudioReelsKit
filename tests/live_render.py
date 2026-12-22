@@ -97,6 +97,39 @@ class TextFilmTests(LiveTestCase):
                     self.assertAlmostEqual(value, expected, delta=2)
         self.assertGreater(max(raw_picture(folder / "cover.png", 0, (180, 40), "iw:200:0:800")), 200, "no text")
 
+    def test_own_track_is_cut_faded_and_brought_to_the_target(self) -> None:
+        self.track("work/assets/music/song.wav", "volume=0.05:enable=lt(t\\,9),volume=0:enable=lt(t\\,2)")
+        for name, volume, target in (("song.wav", 1, -14), ("song.mp3", 0.5, -20)):
+            source, file = self.root / "work/assets/music/song.wav", self.root / "work/assets/music" / name
+            if source != file:
+                subprocess.run(["ffmpeg", "-v", "error", "-i", str(source), "-b:a", "192k", str(file)], check=True)
+            audio = {"file": f"work/assets/music/{name}", "start_s": 1, "volume": volume, "fade_out_s": 1}
+            self.write("work/projects/text/data/film.json", self.film | {"audio": audio})
+            self.assertIn(
+                f"[WARN] film.json: work/assets/music/{name} has no license", self.reels("check", self.project)
+            )
+            output = self.reels("render", self.project, "--quality", "draft")
+            with self.subTest(file=name):
+                self.assertRegex(output, rf"\[OK\] loudness .*target {target}")
+                self.assertAlmostEqual(sound_start(self.project / "out/text.mp4"), 1, delta=0.05)
+
+    def test_short_and_silent_tracks_are_handled(self) -> None:
+        self.track("song.wav", "anull", seconds=2)
+        self.write("work/projects/text/data/film.json", self.film | {"audio": {"file": "song.wav"}})
+        self.reels("render", self.project, "--quality", "draft")
+        streams = probe(self.project / "out/text.mp4")
+        self.assertAlmostEqual(float(streams["audio"]["duration"]), 4, delta=0.05)
+        self.track("song.wav", "volume=0")
+        self.assertIn("song.wav is silent", self.reels("render", self.project, code=2))
+        self.write("work/projects/text/data/film.json", self.film | {"audio": {"file": "song.wav", "start_s": 60}})
+        self.assertIn("starts at 60 s", self.reels("render", self.project, code=2))
+
+    def track(self, name: str, filters: str, seconds: int = 10) -> None:
+        path = self.write(name, "")
+        source = f"sine=frequency=330:duration={seconds}:sample_rate=44100"
+        command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-af", filters, str(path)]
+        subprocess.run(command, check=True)
+
     def test_special_characters_are_drawn_as_written(self) -> None:
         texts = ("100%", "a%b", "a\\b", "a:b", "it's", "%{pts}", "a,b;c[d]")
         pieces = [

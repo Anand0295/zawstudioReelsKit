@@ -22,6 +22,11 @@ def _film_problems(spec: FilmSpec, root: Path) -> list[str]:
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
     if spec.logo is not None and not (root / spec.logo).is_file():
         problems.append(f"missing logo file: {spec.logo} (put it in work/assets/brand)")
+    if spec.audio is not None:
+        if not (root / spec.audio.file).is_file():
+            problems.append(f"missing audio file: {spec.audio.file} (put it in work/assets/music)")
+        if spec.audio.fade_in_s + spec.audio.fade_out_s > spec.duration_s:
+            problems.append("audio: the fades are longer than the film")
     return problems
 
 

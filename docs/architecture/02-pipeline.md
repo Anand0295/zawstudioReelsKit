@@ -75,10 +75,35 @@ When a project has both files, `reels render` uses `motion.json`.
 | `logo` | no | relative path to an existing file |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | default −14 |
+| `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
+
+### Your own music or voice
+
+```json
+{
+  "audio": {
+    "file": "work/assets/music/theme.mp3",
+    "start_s": 12.5,
+    "volume": 1,
+    "fade_in_s": 0.5,
+    "fade_out_s": 1.5
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | WAV, MP3 or another file that ffmpeg reads, path from the repository root |
+| `start_s` | the second of the track at which the film starts, default 0 |
+| `volume` | above 0, at most 1; applied after `audio_lufs`, so 0.5 makes the film 6 dB quieter on purpose |
+| `fade_in_s`, `fade_out_s` | length of the fades, default 0 |
+
+The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
+`reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
 
 ## Events
 

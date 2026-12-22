@@ -5,6 +5,7 @@ from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film.ffmpeg import LINE_SPACING, build_command, build_filter_graph, build_still_command
 from reelskit.film.providers import get_provider
+from reelskit.film.soundtrack import Track
 from support import film_spec, scene
 
 LOGO = {"x": 340, "y": 560, "w": 400}
@@ -17,6 +18,17 @@ class FilterGraphTests(unittest.TestCase):
         self.assertIn("between(t\\,4\\,10)", graph)
         self.assertIn("loudnorm=I=-14", graph)
         self.assertIn("[vout]", graph)
+
+    def test_own_track_replaces_the_tone(self) -> None:
+        track = Track(Path("song.mp3"), "volume=0.5")
+        for spec, number in ((film_spec(), 0), (film_spec(logo="brand/logo.png"), 1)):
+            with self.subTest(input=number):
+                graph = build_filter_graph(spec, track)
+                self.assertIn(f"[{number}:a:0]volume=0.5[aout]", graph)
+                self.assertNotIn("sine", graph)
+                command = build_command(spec, Path("out.mp4"), track=track)
+                self.assertEqual(command.count("-i"), number + 1)
+                self.assertLess(command.index("song.mp3"), command.index("-filter_complex"))
 
     def test_every_text_line_becomes_its_own_filter(self) -> None:
         graph = build_filter_graph(film_spec(scenes=[scene(text="A\nB", size=80, y=800)]))

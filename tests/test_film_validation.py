@@ -35,6 +35,14 @@ class FilmValidationTests(unittest.TestCase):
     def test_missing_files_are_reported(self) -> None:
         self.assert_reported(film_spec(logo="brand/missing.png"), "missing logo file: brand/missing.png")
         self.assert_reported(film_spec(scenes=[scene(font="fonts/Nope.ttf")]), "missing font file: fonts/Nope.ttf")
+        self.assert_reported(film_spec(audio={"file": "music/none.mp3"}), "missing audio file: music/none.mp3")
+
+    def test_fades_longer_than_the_film_are_reported(self) -> None:
+        touch(self.root / "song.wav")
+        self.assertEqual(validate_film(film_spec(audio={"file": "song.wav", "fade_out_s": 15}), self.root), [])
+        self.assert_reported(
+            film_spec(audio={"file": "song.wav", "fade_in_s": 6, "fade_out_s": 10}), "fades are longer"
+        )
 
 
 if __name__ == "__main__":

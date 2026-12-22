@@ -109,7 +109,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(args.project_dir.name, provider.name, settings, span, job)
-    return spec.audio_lufs
+    return spec.expected_lufs
 
 
 def _output(args: argparse.Namespace) -> Path:

@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from reelskit.project.config import check_project, default_config, validate_config
+from reelskit.project.assets import AssetRecord, save_manifest
+from reelskit.project.config import check_project, default_config, validate_config, warnings
 from reelskit.project.margins import Element, violations
 from reelskit.project.scaffold import FOLDERS, scaffold
 from support import scene, touch
@@ -90,6 +91,21 @@ class ConfigTests(unittest.TestCase):
         touch(self.project / "Main.ttf")
         film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
         self.assertEqual(self.film_problems(film | {"scenes": [scene()]}), [])
+
+    def test_audio_without_a_license_gives_a_warning(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        track, assets = touch(Path("work/assets/music/song.mp3")), Path("work/assets")
+        self.assertEqual(self.film_problems(film | {"scenes": [scene()]})[1:], [])
+        self.assertEqual(warnings(self.project), [])
+        self.film_problems(film | {"scenes": [scene()], "audio": {"file": track.as_posix()}})
+        for license_name, expected in ((None, 1), ("", 1), ("CC0", 0)):
+            if license_name is not None:
+                save_manifest(assets, [AssetRecord("song", "music", "music/song.mp3", "", license_name)])
+            with self.subTest(license=license_name):
+                notes = warnings(self.project)
+                self.assertEqual(len(notes), expected)
+                self.assertTrue(all("song.mp3 has no license" in note for note in notes))
 
     def test_wrong_fps_and_format_are_reported(self) -> None:
         errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})

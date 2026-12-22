@@ -31,7 +31,7 @@ See [13-render-settings.md](13-render-settings.md).
 - Background: the `color` filter.
 - Text: `drawtext` with `textfile`, one filter per line. `alpha=clip((t-S)/F\,0\,1)` fades it in and `enable=between(t\,S\,E)` limits its time.
 - Boxes and logo: `drawbox` and `overlay` with the time limits of their scene.
-- Sound: two sine waves at 110 and 165 Hz with fades, and `loudnorm` to `audio_lufs`.
+- Sound: your own track from `audio`, measured first and then brought to `audio_lufs`. Without it, two sine waves at 110 and 165 Hz.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from reelskit.delivery.encoding import video_arguments
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
+from reelskit.film.soundtrack import Track, prepare, tone
 from reelskit.film.spec import FilmSpec
 
 LINE_SPACING = 1.2
@@ -55,16 +56,6 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
     return layers
 
 
-def _soundtrack(spec: FilmSpec) -> list[str]:
-    return [
-        f"sine=frequency=110:duration={spec.duration_s:g}[s1]",
-        f"sine=frequency=165:duration={spec.duration_s:g}[s2]",
-        "[s1][s2]amix=inputs=2:normalize=0,volume=0.3,afade=t=in:d=1,"
-        f"afade=t=out:st={max(spec.duration_s - 1, 0):g}:d=1,"
-        f"loudnorm=I={spec.audio_lufs:g}:TP=-1.5:LRA=11[aout]",
-    ]
-
-
 def _picture(spec: FilmSpec, pixels: str) -> list[str]:
     width, height = spec.size
     canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g}[v0]"
@@ -73,8 +64,12 @@ def _picture(spec: FilmSpec, pixels: str) -> list[str]:
     return [canvas, *_logo_sources(spec), *chain, f"[v{len(layers)}]format={pixels}[vout]"]
 
 
-def build_filter_graph(spec: FilmSpec) -> str:
-    return ";".join([*_picture(spec, "yuv420p"), *_soundtrack(spec)])
+def build_filter_graph(spec: FilmSpec, track: Track | None = None) -> str:
+    if track is None:
+        sound = tone(spec.duration_s, spec.audio_lufs)
+    else:
+        sound = [f"[{0 if spec.logo is None else 1}:a:0]{track.filters}[aout]"]
+    return ";".join([*_picture(spec, "yuv420p"), *sound])
 
 
 def _start_command(spec: FilmSpec) -> list[str]:
@@ -90,11 +85,14 @@ def build_command(
     size: Size = SIZES["1080p"],
     quality: Quality = QUALITIES["standard"],
     span: Span | None = None,
+    track: Track | None = None,
 ) -> list[str]:
     """Build the render command. A span is cut after the filters, so its sound is as loud as in the whole film."""
     spec = spec.scaled(size.scale)
     command = _start_command(spec)
-    command += ["-filter_complex", build_filter_graph(spec), "-map", "[vout]", "-map", "[aout]"]
+    if track is not None:
+        command += ["-i", str(track.file)]
+    command += ["-filter_complex", build_filter_graph(spec, track), "-map", "[vout]", "-map", "[aout]"]
     command += video_arguments(spec.fps, size, quality)
     command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
@@ -119,7 +117,8 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
 
 
 def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
-    return _run(spec, root, build_command(spec, out.resolve(), size, quality, span), out.resolve())
+    track = prepare(spec.audio, root, spec.duration_s, spec.audio_lufs) if spec.audio else None
+    return _run(spec, root, build_command(spec, out.resolve(), size, quality, span, track), out.resolve())
 
 
 def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:

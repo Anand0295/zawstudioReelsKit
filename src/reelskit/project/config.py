@@ -9,6 +9,7 @@ from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
+from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, violations
 from reelskit.schema import SpecError, read_object
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
@@ -83,6 +84,16 @@ def _engine_problems(data: Path) -> list[str]:
             except SpecError as error:
                 problems += error.problems
     return problems
+
+
+def warnings(project_dir: Path) -> list[str]:
+    """Return what a person should look at in a project without problems. It does not stop a render."""
+    path = project_dir / "data" / "film.json"
+    audio = film.load_spec(path).audio if path.is_file() else None
+    if audio is None or has_license(Path.cwd(), Path(audio.file)):
+        return []
+    advice = "run `reels assets scan` and fill in its license"
+    return [f"film.json: {audio.file} has no license in an asset manifest, {advice}"]
 
 
 def check_project(project_dir: Path) -> list[str]:

@@ -19,7 +19,7 @@ flowchart LR
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
-| `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |
+| `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png`; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
@@ -44,7 +44,7 @@ flowchart LR
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
 | `duration_s` | yes | from 3 to 180 s |
 | `loudness_lufs` | yes | loudness target |
-| `elements` | yes | items checked against the margins |
+| `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 
 [13-render-settings.md](13-render-settings.md) explains how `auto` is resolved.
 

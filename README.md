@@ -101,7 +101,7 @@ In every new terminal, run the `activate` line again before you use `reels`.
 |---|---|
 | `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project in `work/projects/` |
-| `reels check <project>` | checks the settings and safe margins |
+| `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
 | `reels captions <project> file.srt` | imports captions and checks their timing |

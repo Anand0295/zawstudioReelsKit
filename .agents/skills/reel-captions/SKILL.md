@@ -20,7 +20,7 @@ Text first, timing second. Captions are only as good as the text behind them.
    `[FAIL]` in the SRT file. For a `[WARN]`, give the caption more time or shorten the text. Import again with `--replace`.
 7. **Show.** In an animated film use `captions()` from `motion.js`, described in `docs/architecture/02-pipeline.md`. Style
    `.caption`, `.word` and `.word.spoken`.
-8. **Style.** Keep captions off faces and above the bottom 20% of the frame, which the platform interface covers.
+8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
 9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
 
 ## Report

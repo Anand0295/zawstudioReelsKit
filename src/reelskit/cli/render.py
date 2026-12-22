@@ -9,7 +9,7 @@ from pathlib import Path
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
-from reelskit.delivery.settings import Choice, Settings, engine_file, read_json, resolve
+from reelskit.delivery.settings import Choice, Settings, engine_file, read_json, resolve, target_platform
 from reelskit.delivery.timing import Span, choose_span, require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
@@ -149,7 +149,9 @@ def _frames(args: argparse.Namespace) -> int:
     times = args.at or [spec.duration * (index + 0.5) / REVIEW_FRAMES for index in range(REVIEW_FRAMES)]
     for time_s in times:
         require_moment(time_s, spec.duration)
-    out = motion_render.contact_sheet(spec, Path.cwd(), times, args.out or project / "out" / "frames.png")
+    platform = target_platform(read_json(project / "data" / "reel.json"))
+    zones = platform.zones if args.zones else None
+    out = motion_render.contact_sheet(spec, Path.cwd(), times, args.out or project / "out" / "frames.png", zones)
     console.success(f"saved a sheet of {len(times)} frames: {out}")
     return 0
 
@@ -175,6 +177,7 @@ def register(commands: Commands) -> None:
     frames = commands.add_parser("frames", help="save a review sheet with frames of a motion.json film")
     frames.add_argument("project_dir", type=Path)
     frames.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="exact moments of the film")
+    frames.add_argument("--zones", action="store_true", help="shade what the platform covers and the side margins")
     frames.add_argument("--out", type=Path, help="PNG file (default: out/frames.png)")
     frames.set_defaults(handler=_frames)
 

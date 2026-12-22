@@ -5,9 +5,10 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from reelskit.delivery.profiles import PLATFORMS
 from reelskit.project.assets import AssetRecord, save_manifest
 from reelskit.project.config import check_project, default_config, validate_config, warnings
-from reelskit.project.margins import Element, violations
+from reelskit.project.margins import Element, covered, violations
 from reelskit.project.scaffold import FOLDERS, scaffold
 from support import scene, touch
 
@@ -55,9 +56,21 @@ class ConfigTests(unittest.TestCase):
         self.configure(elements=[{"name": "card", "x": 10, "width": 300}])
         self.assertEqual(check_project(self.project), ["card: left edge at 10 px, minimum is 130 px"])
 
+    def test_covered_element_is_reported_for_the_chosen_platform(self) -> None:
+        title = {"name": "title", "x": 130, "width": 820, "y": 250, "height": 200}
+        self.configure(elements=[title])
+        self.assertEqual(
+            check_project(self.project), ["title: top edge at 250 px, the apps cover everything above 288 px"]
+        )
+        self.configure(elements=[title], platform="tiktok")
+        self.assertEqual(check_project(self.project), [])
+
     def test_invalid_element_is_reported(self) -> None:
-        self.configure(elements=[{"name": "card"}])
-        self.assertIn("invalid element", check_project(self.project)[0])
+        card = {"name": "card", "x": 130, "width": 300}
+        for element in ({"name": "card"}, card | {"y": 300}, card | {"height": 300}, card | {"y": 300, "height": "x"}):
+            with self.subTest(element=element):
+                self.configure(elements=[element])
+                self.assertIn("invalid element", check_project(self.project)[0])
 
     def test_broken_json_is_reported(self) -> None:
         (self.project / "data" / "reel.json").write_text("{", encoding="utf-8")
@@ -120,9 +133,33 @@ class MarginTests(unittest.TestCase):
         self.assertEqual(violations([Element("label", 20, 137)]), ["label: left edge at 20 px, minimum is 130 px"])
         self.assertEqual(violations([Element("text", 900, 200)]), ["text: right edge at 1100 px, maximum is 950 px"])
 
-    def test_negative_width_is_rejected(self) -> None:
+    def test_negative_size_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             Element("bad", x=0, width=-1)
+        with self.assertRaises(ValueError):
+            Element("bad", x=0, width=1, y=0, height=-1)
+
+    def test_covered_edges_are_inclusive_and_named(self) -> None:
+        for name, (top, bottom) in {"instagram": (269, 1248), "tiktok": (240, 1260), "youtube": (288, 1248)}.items():
+            with self.subTest(platform=name):
+                platform = PLATFORMS[name]
+                self.assertEqual(covered([Element("text", 130, 820, top, bottom - top)], platform), [])
+                self.assertEqual(
+                    covered([Element("text", 130, 820, top - 1, bottom - top + 2)], platform),
+                    [
+                        f"text: top edge at {top - 1} px, {name} covers everything above {top} px",
+                        f"text: bottom edge at {bottom + 1} px, {name} covers everything below {bottom} px",
+                    ],
+                )
+
+    def test_shared_profile_is_as_strict_as_every_platform(self) -> None:
+        shared = PLATFORMS["all"].zones
+        for platform in PLATFORMS.values():
+            self.assertGreaterEqual(shared.top, platform.zones.top)
+            self.assertGreaterEqual(shared.bottom, platform.zones.bottom)
+
+    def test_elements_without_a_height_are_not_checked_vertically(self) -> None:
+        self.assertEqual(covered([Element("title", 130, 820)], PLATFORMS["all"]), [])
 
 
 if __name__ == "__main__":

@@ -220,6 +220,32 @@ class MotionFilmTests(LiveTestCase):
         sheet = probe(self.project / "out/frames.png")["video"]
         self.assertEqual((sheet["codec_name"], sheet["width"]), ("png", 6 * 360 + 5 * 8))
 
+    def test_review_sheet_shades_the_covered_zones(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        self.write("work/projects/motion/data/reel.json", {"platform": "tiktok"})
+        for name, options in (("plain.png", ()), ("zones.png", ("--zones",))):
+            self.reels("frames", self.project, "--at", "0", "--out", self.root / name, *options)
+        size = (360, 640)
+        plain, shaded = (raw_picture(self.root / name, 0, size, "360:640:0:0") for name in ("plain.png", "zones.png"))
+        row, column = 320, 180
+        changed = {
+            place: abs(plain[y * 360 + x] - shaded[y * 360 + x]) > 5
+            for place, x, y in (
+                ("above the top edge", column, 77),
+                ("below the top edge", column, 83),
+                ("above the bottom edge", column, 417),
+                ("below the bottom edge", column, 423),
+                ("left margin", 40, row),
+                ("left edge of the safe area", 47, row),
+                ("right edge of the safe area", 313, row),
+                ("right margin", 320, row),
+            )
+        }
+        self.assertEqual(
+            [place for place, value in changed.items() if value],
+            ["above the top edge", "below the bottom edge", "left margin", "right margin"],
+        )
+
     def test_cover_is_drawn_at_the_output_size(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
         for name, codec in (("cover.png", "png"), ("cover.jpg", "mjpeg")):

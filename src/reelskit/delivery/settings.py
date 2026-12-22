@@ -65,7 +65,7 @@ def _content(config: Mapping[str, Any]) -> Content | None:
     return None if name == AUTO else pick(CONTENT, str(name), "content")
 
 
-def _platform(config: Mapping[str, Any]) -> Platform:
+def target_platform(config: Mapping[str, Any]) -> Platform:
     return pick(PLATFORMS, str(config.get("platform", "all")), "platform")
 
 
@@ -77,7 +77,7 @@ def problems(config: Mapping[str, Any]) -> list[str]:
     for check in (
         lambda: parse_size(config.get("resolution", AUTO)),
         lambda: _content(config),
-        lambda: _platform(config),
+        lambda: target_platform(config),
         lambda: pick(QUALITIES, str(config.get("quality", "standard")), "quality"),
     ):
         try:
@@ -90,7 +90,7 @@ def problems(config: Mapping[str, Any]) -> list[str]:
 def recommend(project: Path, content: str | None = None, platform: str | None = None) -> Advice:
     config = read_json(project / "data" / "reel.json")
     config |= {key: value for key, value in (("content", content), ("platform", platform)) if value is not None}
-    return advise(_content(config), _platform(config), scan(project / "video"))
+    return advise(_content(config), target_platform(config), scan(project / "video"))
 
 
 def _first(*options: tuple[Any, str]) -> tuple[Any, str]:
@@ -125,4 +125,4 @@ def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Sett
         advice = advice or recommend(project)
         fps, fps_source = _first((fps, fps_source), (advice.fps, "recommended"))
         size, size_source = _first((size, size_source), (advice.size, "recommended"))
-    return Settings(int(fps), size, quality, _platform(config), fps_source, size_source)
+    return Settings(int(fps), size, quality, target_platform(config), fps_source, size_source)

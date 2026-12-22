@@ -1,8 +1,9 @@
 ---
 name: reel-safe-margins
 description: >-
-  Guards the safe area, 130 px from the left and right edges of a 1080 x 1920 frame, and checks the project with `reels check`.
-  Use before every review sheet or render, and when the user mentions margins, cropping or text near the edge.
+  Guards the safe area of a 1080 x 1920 frame: 130 px on the left and right, and the top and bottom that apps cover. Checks the
+  project with `reels check`. Use before every review sheet or render, and when the user mentions margins, cropping, text near
+  the edge or text hidden by the app.
 ---
 
 # Safe margins
@@ -13,11 +14,21 @@ No graphic, text or caption may be closer than **130 px** to the left or right e
 
 Phones crop about 90 px on each side, so a label that starts 20 px from the edge is cut in half. 130 px adds a reserve.
 
+Apps draw their buttons and descriptions over the top and bottom of the video. Titles, captions and logos stay in the free height:
+
+| `platform` in `reel.json` | Free height |
+|---|---|
+| `instagram` | y 269 to 1248 |
+| `tiktok` | y 240 to 1260 |
+| `youtube`, `all` | y 288 to 1248 |
+
 ## Checking
 
-1. List the frame elements in `data/reel.json` under `elements` with `name`, `x` and `width` in pixels.
+1. List the frame elements in `data/reel.json` under `elements` with `name`, `x`, `width`, `y` and `height` in pixels.
+   Leave out `y` and `height` for backgrounds that may go under the interface.
 2. Run `reels check work/projects/<slug>`.
 3. Fix every reported violation or explain the exception in `brief.md`.
+4. In an animated film run `reels frames work/projects/<slug> --zones` and look for text in the shaded places.
 
 ## Exceptions
 

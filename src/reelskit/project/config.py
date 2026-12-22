@@ -11,7 +11,7 @@ from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
 from reelskit.project import captions
 from reelskit.project.assets import has_license
-from reelskit.project.margins import Element, violations
+from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError, read_object
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
@@ -53,10 +53,11 @@ def margin_problems(config: dict[str, Any]) -> list[str]:
     elements: list[Element] = []
     for raw in config["elements"]:
         try:
-            elements.append(Element(name=str(raw["name"]), x=float(raw["x"]), width=float(raw["width"])))
+            vertical = {key: float(raw[key]) for key in ("y", "height") if key in raw}
+            elements.append(Element(str(raw["name"]), float(raw["x"]), float(raw["width"]), **vertical))
         except (KeyError, TypeError, ValueError) as error:
             return [f"invalid element {raw!r}: {error}"]
-    return violations(elements)
+    return violations(elements) + covered(elements, settings.target_platform(config))
 
 
 def _motion_problems(path: Path) -> list[str]:

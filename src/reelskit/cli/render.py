@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -20,6 +21,14 @@ from reelskit.sound.loudness import measure_integrated_lufs, within_target
 from reelskit.standards import FRAME_RATES, TARGET_LUFS
 
 REVIEW_FRAMES = 24
+FAILURE_REASONS: tuple[tuple[type[BaseException], str], ...] = (
+    (KeyboardInterrupt, "stopped by the user"),
+    (FileNotFoundError, "missing file"),
+    (PermissionError, "no access to a file"),
+    (OSError, "file error"),
+    (ValueError, "invalid film"),
+    (RuntimeError, "engine error"),
+)
 
 
 def _report_loudness(file: Path, target: float) -> int:
@@ -37,7 +46,13 @@ def _report_file_size(file: Path, platform: Platform) -> int:
     return 0 if ok else 1
 
 
+def _failure_reason(error: BaseException) -> str:
+    """Name the kind of failure. The message itself can hold file paths, so it never reaches the log."""
+    return next((reason for kind, reason in FAILURE_REASONS if isinstance(error, kind)), "unexpected error")
+
+
 def _logged(project: str, provider: str, settings: Settings, job: Callable[[], Path]) -> Path:
+    """Run a render and record how it started and ended."""
     details: dict[str, str | int | float | bool] = {
         "provider": provider,
         "fps": settings.fps,
@@ -46,8 +61,14 @@ def _logged(project: str, provider: str, settings: Settings, job: Callable[[], P
     }
     log = EventLog(Path.cwd() / workspace.EVENTS)
     log.append(Event("render_started", project, details))
-    result = job()
-    log.append(Event("render_finished", project, details))
+    started = time.monotonic()
+    try:
+        result = job()
+    except BaseException as error:
+        details |= {"seconds": round(time.monotonic() - started, 1), "reason": _failure_reason(error)}
+        log.append(Event("render_failed", project, details))
+        raise
+    log.append(Event("render_finished", project, details | {"seconds": round(time.monotonic() - started, 1)}))
     console.success(f"rendered: {result}")
     return result
 

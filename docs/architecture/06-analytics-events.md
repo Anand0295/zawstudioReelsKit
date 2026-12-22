@@ -5,7 +5,7 @@ Events are a local log of actions in `work/analytics/events.jsonl` (JSON Lines).
 ## Record format
 
 ```json
-{"event": "render_finished", "occurred_at": "2026-12-22T10:00:00+00:00", "project": "summer-in-gdansk", "properties": {"provider": "ffmpeg", "fps": 30, "size": "1080p", "quality": "standard"}}
+{"event": "render_finished", "occurred_at": "2026-12-22T10:00:00+00:00", "project": "summer-in-gdansk", "properties": {"provider": "ffmpeg", "fps": 30, "size": "1080p", "quality": "standard", "seconds": 42.5}}
 ```
 
 | Field | Rule |
@@ -19,12 +19,18 @@ Events are a local log of actions in `work/analytics/events.jsonl` (JSON Lines).
 
 | Event | When | Recorded today |
 |---|---|---|
-| `render_started`, `render_finished` | before and after `reels render` | yes |
+| `render_started` | before the first frame | yes |
+| `render_finished` | after a successful render, with its time in `seconds` | yes |
+| `render_failed` | after a failed or stopped render, with `seconds` and `reason` | yes |
 | `webhook_received` | after a correctly signed webhook | yes |
 | `project_created` | after `reels init` | reserved |
 | `check_passed`, `check_failed` | after `reels check` | reserved |
 | `loudness_measured` | after a loudness measurement | reserved |
 | `publish_requested` | when the user asks to publish; the code itself never publishes | reserved |
+
+Every `render_started` is followed by `render_finished` or `render_failed`. A start without an end means that the render is still running or that the whole process was killed.
+
+`reason` is one of: `stopped by the user`, `missing file`, `no access to a file`, `file error`, `invalid film`, `engine error`, `unexpected error`. The full message appears only in the terminal, because it can hold file paths.
 
 ## Privacy
 

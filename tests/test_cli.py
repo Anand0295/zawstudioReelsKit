@@ -4,11 +4,15 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
+from support import scene, touch
 
 
 class CommandTests(unittest.TestCase):
@@ -85,6 +89,49 @@ class CommandTests(unittest.TestCase):
     def test_events_are_empty_at_first(self) -> None:
         self.assertEqual(main(["events"]), 0)
         self.assertEqual(self.output.getvalue(), "No events.\n")
+
+
+class RenderEventTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        main(["init", "reel"])
+        touch(Path("Main.ttf"))
+        film = {"duration_s": 5, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        path = workspace.PROJECTS / "reel" / "data" / "film.json"
+        path.write_text(json.dumps(film | {"scenes": [scene()]}), encoding="utf-8")
+
+    def render(self, outcome: Any) -> list[dict[str, Any]]:
+        with (
+            mock.patch.object(FfmpegProvider, "available", return_value=True),
+            mock.patch.object(FfmpegProvider, "render", side_effect=outcome),
+        ):
+            self.code = main(["render", str(workspace.PROJECTS / "reel"), "--skip-loudness"])
+        return EventLog(workspace.EVENTS).read()
+
+    def test_failed_render_is_recorded_without_the_message(self) -> None:
+        events = self.render([RuntimeError("ffmpeg failed: C:/Users/someone/film.mp4")])
+        self.assertEqual(self.code, 2)
+        self.assertEqual([event["event"] for event in events], ["render_started", "render_failed"])
+        details = events[-1]["properties"]
+        self.assertEqual((details["provider"], details["reason"]), ("ffmpeg", "engine error"))
+        self.assertGreaterEqual(details["seconds"], 0)
+        self.assertNotIn("someone", json.dumps(events))
+
+    def test_every_kind_of_failure_closes_the_render(self) -> None:
+        reasons = {KeyboardInterrupt: "stopped by the user", FileNotFoundError: "missing file", KeyError: "unexpected"}
+        for kind, reason in reasons.items():
+            with self.subTest(kind=kind.__name__), contextlib.suppress(KeyboardInterrupt, KeyError):
+                self.render([kind()])
+            self.assertIn(reason, EventLog(workspace.EVENTS).read()[-1]["properties"]["reason"])
+
+    def test_finished_render_is_recorded_with_its_time(self) -> None:
+        out = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        events = self.render([out])
+        self.assertEqual(self.code, 0)
+        self.assertEqual(events[-1]["event"], "render_finished")
+        self.assertIn("seconds", events[-1]["properties"])
 
 
 class ConsoleTests(unittest.TestCase):

@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import time
@@ -109,6 +110,9 @@ class MotionFilmTests(LiveTestCase):
         started = time.monotonic()
         self.assertIn("broken scene", self.reels("frames", self.project, code=2))
         self.assertLess(time.monotonic() - started, 20, "the error waits for the start timeout")
+        self.reels("render", self.project, "--quality", "draft", "--workers", "1", code=2)
+        event = json.loads(self.reels("events", "--last", "1"))
+        self.assertEqual((event["event"], event["properties"]["reason"]), ("render_failed", "engine error"))
 
 
 class FootageTests(LiveTestCase):

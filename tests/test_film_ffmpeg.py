@@ -3,7 +3,7 @@ from pathlib import Path
 
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
-from reelskit.film.ffmpeg import LINE_SPACING, build_command, build_filter_graph
+from reelskit.film.ffmpeg import LINE_SPACING, build_command, build_filter_graph, build_still_command
 from reelskit.film.providers import get_provider
 from support import film_spec, scene
 
@@ -68,6 +68,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(command[cut : cut + 4], ["-ss", "4.000000", "-t", "4.000000"])
         self.assertGreater(cut, command.index("-filter_complex"))
         self.assertNotIn("-ss", build_command(film_spec(), Path("out.mp4")))
+
+    def test_still_has_no_sound_and_no_video_compression(self) -> None:
+        command = build_still_command(film_spec(), Span(75, 76, 30), Path("cover.png"), SIZES["4k"])
+        joined = " ".join(command)
+        for part in ("s=2160x3840", "format=rgb24[vout]", "-ss 2.500000 -frames:v 1"):
+            self.assertIn(part, joined)
+        for part in ("libx264", "aout", "yuv420p"):
+            self.assertNotIn(part, joined)
 
     def test_logo_input_is_added_only_when_needed(self) -> None:
         self.assertNotIn("-loop", build_command(film_spec(), Path("out.mp4")))

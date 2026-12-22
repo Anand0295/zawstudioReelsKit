@@ -21,6 +21,7 @@ flowchart LR
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
+| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loudness <file>` | sound | measures integrated loudness |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |

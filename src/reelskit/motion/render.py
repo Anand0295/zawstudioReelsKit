@@ -128,6 +128,19 @@ def render(
     return out
 
 
+def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) -> Path:
+    """Save one moment of the film as PNG at the output size, without motion blur."""
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    with serve(root) as base, sync_playwright() as playwright:
+        camera = Camera(playwright, f"{base}/{spec.page}", spec, size.scale)
+        picture = camera.photograph(second)
+        camera.close()
+    out.write_bytes(picture)
+    return out
+
+
 def contact_sheet(spec: MotionSpec, root: Path, times: list[float], out: Path, columns: int = 6) -> Path:
     """Capture chosen moments without motion blur and tile them into one review image."""
     _require_tools()

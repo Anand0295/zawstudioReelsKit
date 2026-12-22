@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `reels cover --at 2.5`: saves one sharp frame as a PNG or JPEG cover, and `--grid` shows how a 3:4 profile grid crops it.
 - `reels render --from 4 --to 8`: renders one part of a film with its sound to a separate preview file.
 - `reels doctor`: checks Python, ffmpeg, the motion packages, Chromium and write access, and prints the install command for each missing part.
 - `motion` engine: films from `data/motion.json` with HTML, SVG and WebGL animation, motion blur and up to 60 fps.

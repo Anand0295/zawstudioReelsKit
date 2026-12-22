@@ -21,6 +21,8 @@ class RenderProvider(Protocol):
         self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
     ) -> Path: ...
 
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path: ...
+
 
 class FfmpegProvider:
     name = "ffmpeg"
@@ -33,6 +35,9 @@ class FfmpegProvider:
     ) -> Path:
         return ffmpeg.render(spec, root, out, size, quality, span)
 
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+        return ffmpeg.still(spec, root, frame, out, size)
+
 
 PROVIDERS: dict[str, RenderProvider] = {FfmpegProvider.name: FfmpegProvider()}
 
@@ -41,3 +46,11 @@ def get_provider(name: str) -> RenderProvider:
     if name not in PROVIDERS:
         raise ValueError(f"unknown provider '{name}'. Available: {', '.join(sorted(PROVIDERS))}")
     return PROVIDERS[name]
+
+
+def require_provider(name: str) -> RenderProvider:
+    """Return a provider whose programs are installed."""
+    provider = get_provider(name)
+    if not provider.available():
+        raise RuntimeError(f"provider {provider.name} is not available on this computer")
+    return provider

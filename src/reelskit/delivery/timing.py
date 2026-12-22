@@ -36,6 +36,13 @@ def choose_span(start: float | None, end: float | None, duration: float, fps: in
     return span
 
 
+def frame_at(second: float, duration: float, fps: int) -> Span:
+    """Return the single frame that is on screen at this moment."""
+    require_moment(second, duration)
+    frame = min(int(round(second * fps, 6)), round(duration * fps) - 1)
+    return Span(frame, frame + 1, fps)
+
+
 def require_moment(second: float, duration: float) -> None:
     """Refuse a moment that the film does not show. NaN is refused as well."""
     if not 0 <= second < duration:

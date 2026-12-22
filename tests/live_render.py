@@ -79,6 +79,24 @@ class TextFilmTests(LiveTestCase):
             distance = picture_distance((preview, moment), (full, moment + 1.5))
             self.assertLess(distance, 2, f"other picture at {moment} s")
 
+    def test_cover_has_exact_colors_and_a_grid_crop(self) -> None:
+        self.write("work/projects/text/data/film.json", self.film)
+        self.reels("cover", self.project, "--at", "1", "--size", "1080p", "--grid")
+        self.reels("cover", self.project, "--at", "1", "--size", "4k", "--out", self.root / "cover.JPG")
+        folder = self.project / "out"
+        for file, codec, size in (
+            (folder / "cover.png", "png", (1080, 1920)),
+            (folder / "cover.grid.png", "png", (1080, 1440)),
+            (self.root / "cover.JPG", "mjpeg", (2160, 3840)),
+        ):
+            with self.subTest(file=file.name):
+                picture = probe(file)["video"]
+                self.assertEqual((picture["codec_name"], picture["width"], picture["height"]), (codec, *size))
+                corner = raw_picture(file, 0, (8, 8), "8:8:0:0", "rgb24")[:3]
+                for value, expected in zip(corner, bytes.fromhex("101018"), strict=True):
+                    self.assertAlmostEqual(value, expected, delta=2)
+        self.assertGreater(max(raw_picture(folder / "cover.png", 0, (180, 40), "iw:200:0:800")), 200, "no text")
+
     def test_special_characters_are_drawn_as_written(self) -> None:
         texts = ("100%", "a%b", "a\\b", "a:b", "it's", "%{pts}", "a,b;c[d]")
         pieces = [
@@ -153,6 +171,15 @@ class MotionFilmTests(LiveTestCase):
         self.reels("frames", self.project, "--at", "0.5", "1", "1.5")
         sheet = probe(self.project / "out/frames.png")["video"]
         self.assertEqual((sheet["codec_name"], sheet["width"]), ("png", 6 * 360 + 5 * 8))
+
+    def test_cover_is_drawn_at_the_output_size(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        for name, codec in (("cover.png", "png"), ("cover.jpg", "mjpeg")):
+            self.reels("cover", self.project, "--at", "1.9", "--size", "4k", "--out", self.root / name)
+            picture = probe(self.root / name)["video"]
+            self.assertEqual((picture["codec_name"], picture["width"], picture["height"]), (codec, 2160, 3840))
+            pixels = raw_picture(self.root / name, 0, (90, 160))
+            self.assertGreater(max(pixels) - min(pixels), 100, "the cover is empty")
 
     def test_broken_page_reports_its_own_error(self) -> None:
         self.write("work/projects/motion/film/film.js", "throw new Error('broken scene');")

@@ -44,11 +44,17 @@ class Camera:
         self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
 
-    def shoot(self, time: float) -> bytes:
+    def _screenshot(self, time: float, options: dict[str, Any]) -> bytes:
         """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size."""
         self._page.evaluate("t => { window.film.seek(t) }", time)
-        options = {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True, "clip": self._clip}
-        return base64.b64decode(self._session.send("Page.captureScreenshot", options)["data"])
+        return base64.b64decode(self._session.send("Page.captureScreenshot", options | {"clip": self._clip})["data"])
+
+    def shoot(self, time: float) -> bytes:
+        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+
+    def photograph(self, time: float) -> bytes:
+        """Capture one moment as a lossless PNG."""
+        return self._screenshot(time, {"format": "png"})
 
     def expose(self, times: Sequence[float]) -> list[bytes]:
         """Capture the samples of one frame. Equal first and last samples mean that nothing moves in between."""

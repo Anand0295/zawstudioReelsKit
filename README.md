@@ -108,6 +108,7 @@ In every new terminal, run the `activate` line again before you use `reels`.
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
+| `reels cover <project> --at 2.5` | saves one sharp frame as a cover image |
 | `reels loudness <file>` | measures the loudness of a finished film |
 | `reels skills list` | lists the agent skills |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |

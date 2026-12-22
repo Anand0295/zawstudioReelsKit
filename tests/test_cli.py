@@ -61,6 +61,17 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(main(["frames", "reel", "--at", "1", value]), 2)
         self.assertEqual(self.errors.getvalue().count("outside the film, choose a moment from 0 to less than 4 s"), 4)
 
+    def test_cover_explains_a_wrong_moment_format_and_project(self) -> None:
+        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        for project, options, message in (
+            ("reel", ("--at", "4"), "4 s is outside the film"),
+            ("reel", ("--at", "1", "--out", "cover.webp"), "choose a .png, .jpg, .jpeg file"),
+            ("missing", ("--at", "1"), "no motion.json or film.json"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(main(["cover", project, *options]), 2)
+                self.assertIn(message, self.errors.getvalue())
+
     def test_render_needs_at_least_one_worker(self) -> None:
         for value in ("0", "-2", "two"):
             with self.subTest(value=value), self.assertRaises(SystemExit) as stopped:

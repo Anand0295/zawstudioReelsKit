@@ -15,10 +15,12 @@ class RenderProvider(Protocol):
     def render(
         self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
     ) -> Path: ...
+
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path: ...
 ```
 
 `span` is a range of whole frames for `reels render --from --to`. The sound is cut at the same frames as the picture,
-and its loudness is set for the whole film first, so a quiet part stays quiet in the preview.
+and its loudness is set for the whole film first, so a quiet part stays quiet in the preview. `still` saves one frame as PNG for `reels cover`, before any video compression.
 
 Both engines take their encoder settings from `delivery/encoding.py`: H.264 High, `yuv420p`, CRF and preset from the quality,
 a bitrate cap from the size, a keyframe every two seconds with closed GOPs, 48 kHz audio and `+faststart`.
@@ -66,7 +68,7 @@ An HTML and GSAP renderer used by `szyman-reel-studio`, which pins version 0.10.
 
 ## Adding a provider
 
-1. Write a class in `src/reelskit/film/<name>.py` with `name`, `available` and `render`.
+1. Write a class in `src/reelskit/film/<name>.py` with `name`, `available`, `render` and `still`.
 2. Add it to `PROVIDERS`.
 3. Test at least `available` and the error for a missing program.
 4. Describe it here and in the changelog.

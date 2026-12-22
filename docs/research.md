@@ -74,6 +74,15 @@ Legend: ✓ mentioned in the source, — not mentioned in the source, which does
 - Do not include modules that download other people's material without clear information about rights.
 - Show sample projects in `examples/` when the first reels are ready.
 
+## 5. Cover in the profile grid
+
+Checked on 2026-12-22. No official page with the crop was found, so `reels cover --grid` follows what independent guides agree on.
+
+- Instagram shows 3:4 previews in the profile grid, which keeps the middle 1080 × 1440 px of a 1080 × 1920 cover:
+  [Buffer](https://buffer.com/resources/instagram-grid).
+- TikTok uses a similar 3:4 crop according to third-party guides only.
+- Keep the title of a cover away from the top and bottom 240 px, and check the result in the app before publishing.
+
 ## To verify before a decision
 
 - Current stars, last commit dates and licenses. Listings give different numbers, e.g. about 20 thousand stars for HyperFrames,

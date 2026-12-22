@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- `reels check` also reads `data/film.json` and reports broken JSON, missing or unknown fields, wrong values and missing files.
 - A wrong value type in `motion.json` gives a message with the field and the expected type instead of a traceback.
 - Text films draw `%` and other special characters exactly as written.
 - The macOS instructions install `ffmpeg-full`, because the plain Homebrew `ffmpeg` cannot draw text.

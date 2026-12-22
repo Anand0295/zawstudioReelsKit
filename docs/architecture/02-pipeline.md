@@ -14,7 +14,7 @@ flowchart LR
 | Command | Stage | Purpose |
 |---|---|---|
 | `reels init <slug> --content brand` | start | creates `brief.md`, `data/reel.json` and the project folders |
-| `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` when it exists |
+| `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |

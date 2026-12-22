@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from reelskit.delivery import settings
 from reelskit.delivery.profiles import AUTO
+from reelskit.film import spec as film
+from reelskit.film.providers import get_provider
+from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
 from reelskit.project.margins import Element, violations
-from reelskit.schema import SpecError
+from reelskit.schema import SpecError, read_object
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
 REQUIRED_KEYS = ("slug", "format", "resolution", "fps", "duration_s", "loudness_lufs", "elements")
@@ -56,12 +58,31 @@ def margin_problems(config: dict[str, Any]) -> list[str]:
 
 
 def _motion_problems(path: Path) -> list[str]:
-    if not path.is_file():
-        return []
+    return motion.problems(motion.load_spec(path), Path.cwd())
+
+
+def _film_problems(path: Path) -> list[str]:
+    spec = film.load_spec(path)
+    problems = validate_film(spec, Path.cwd())
     try:
-        return motion.problems(motion.load_spec(path), Path.cwd())
-    except SpecError as error:
-        return error.problems
+        get_provider(spec.provider)
+    except ValueError as error:
+        problems.append(str(error))
+    return [f"film.json: {problem}" for problem in problems]
+
+
+ENGINES = {"motion.json": _motion_problems, "film.json": _film_problems}
+
+
+def _engine_problems(data: Path) -> list[str]:
+    problems: list[str] = []
+    for name, find in ENGINES.items():
+        if (data / name).is_file():
+            try:
+                problems += find(data / name)
+            except SpecError as error:
+                problems += error.problems
+    return problems
 
 
 def check_project(project_dir: Path) -> list[str]:
@@ -70,8 +91,8 @@ def check_project(project_dir: Path) -> list[str]:
     if not path.exists():
         return [f"missing file: {path}"]
     try:
-        config = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        return [f"invalid JSON: {error}"]
+        config = read_object(path)
+    except SpecError as error:
+        return error.problems
     problems = validate_config(config) or margin_problems(config)
-    return problems + _motion_problems(path.with_name("motion.json"))
+    return problems + _engine_problems(path.parent)

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from reelskit.schema import build, read_object
 from reelskit.standards import TARGET_LUFS
 
 CHAR_WIDTH_RATIO = 0.56
-REQUIRED_KEYS = ("duration_s", "size", "background", "font", "scenes")
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -60,12 +59,6 @@ class Scene:
         if not is_hex_color(self.color):
             raise ValueError(f"invalid color: {self.color}")
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Scene:
-        boxes = tuple(Box(**box) for box in data.get("boxes", ()))
-        logo = Logo(**data["logo"]) if data.get("logo") else None
-        return cls(**{**data, "boxes": boxes, "logo": logo})
-
     @property
     def lines(self) -> list[str]:
         return self.text.splitlines()
@@ -78,34 +71,18 @@ class Scene:
 @dataclass(frozen=True, slots=True)
 class FilmSpec:
     duration_s: float
-    fps: int
     size: tuple[int, int]
     background: str
     font: str
     scenes: tuple[Scene, ...]
+    fps: int = 30
     provider: str = "ffmpeg"
     audio_lufs: float = TARGET_LUFS
     logo: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FilmSpec:
-        if missing := [key for key in REQUIRED_KEYS if key not in data]:
-            raise ValueError(f"film.json is missing: {', '.join(missing)}")
-        try:
-            scenes = tuple(Scene.from_dict(raw) for raw in data["scenes"])
-        except TypeError as error:
-            raise ValueError(f"invalid scene: {error}") from error
-        return cls(
-            duration_s=float(data["duration_s"]),
-            fps=int(data.get("fps", 30)),
-            size=tuple(data["size"]),
-            background=str(data["background"]),
-            font=str(data["font"]),
-            scenes=scenes,
-            provider=str(data.get("provider", "ffmpeg")),
-            audio_lufs=float(data.get("audio_lufs", TARGET_LUFS)),
-            logo=str(data["logo"]) if data.get("logo") else None,
-        )
+        return build(cls, data, "film.json")
 
     def scaled(self, factor: float) -> FilmSpec:
         """Return the film with every position and font size multiplied, so that text stays sharp at any size."""
@@ -133,4 +110,4 @@ class FilmSpec:
 
 
 def load_spec(path: Path) -> FilmSpec:
-    return FilmSpec.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    return FilmSpec.from_dict(read_object(path))

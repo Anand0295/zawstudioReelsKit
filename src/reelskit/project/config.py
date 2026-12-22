@@ -9,6 +9,7 @@ from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
+from reelskit.project import captions
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, violations
 from reelskit.schema import SpecError, read_object
@@ -75,9 +76,21 @@ def _film_problems(path: Path) -> list[str]:
 ENGINES = {"motion.json": _motion_problems, "film.json": _film_problems}
 
 
+def film_length(project_dir: Path) -> float | None:
+    """Return the length of the film that a render would make, or the planned length."""
+    path = settings.engine_file(project_dir) or project_dir / "data" / "reel.json"
+    value = settings.read_json(path).get("duration" if path.name == "motion.json" else "duration_s")
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _captions_problems(path: Path) -> list[str]:
+    found = captions.timing_problems(captions.load(path), film_length(path.parents[1]))
+    return [f"{path.name}: {problem}" for problem in found]
+
+
 def _engine_problems(data: Path) -> list[str]:
     problems: list[str] = []
-    for name, find in ENGINES.items():
+    for name, find in (ENGINES | {captions.FILE_NAME: _captions_problems}).items():
         if (data / name).is_file():
             try:
                 problems += find(data / name)
@@ -88,12 +101,14 @@ def _engine_problems(data: Path) -> list[str]:
 
 def warnings(project_dir: Path) -> list[str]:
     """Return what a person should look at in a project without problems. It does not stop a render."""
-    path = project_dir / "data" / "film.json"
+    texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
+    items = captions.load(texts) if texts.is_file() else []
+    notes = [f"{texts.name}: {note}" for note in captions.reading_problems(items)]
     audio = film.load_spec(path).audio if path.is_file() else None
-    if audio is None or has_license(Path.cwd(), Path(audio.file)):
-        return []
-    advice = "run `reels assets scan` and fill in its license"
-    return [f"film.json: {audio.file} has no license in an asset manifest, {advice}"]
+    if audio is not None and not has_license(Path.cwd(), Path(audio.file)):
+        advice = "run `reels assets scan` and fill in its license"
+        notes.append(f"film.json: {audio.file} has no license in an asset manifest, {advice}")
+    return notes
 
 
 def check_project(project_dir: Path) -> list[str]:

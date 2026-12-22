@@ -32,6 +32,21 @@ def compose():
 """
 
 
+CAPTION_SRT = "1\n00:00:00,200 --> 00:00:01,200\nZażółć\nGĘŚLĄ\n"
+CAPTION_STYLE = """
+body { margin: 0; background: #000; color: #808080; font: 700 180px sans-serif; }
+.caption { margin: 700px 0 0 130px; white-space: pre-line; }
+.spoken { color: #fff; }
+"""
+CAPTION_FILM = """
+import { captions, createFilm } from 'motion';
+
+const file = await fetch('../data/captions.json').then((response) => response.json());
+const show = captions(document.getElementById('stage'), file.captions);
+createFilm({ duration: 2, scenes: [], always: show, ready: document.fonts.ready });
+"""
+
+
 class TextFilmTests(LiveTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -213,6 +228,26 @@ class MotionFilmTests(LiveTestCase):
             self.assertEqual((picture["codec_name"], picture["width"], picture["height"]), (codec, 2160, 3840))
             pixels = raw_picture(self.root / name, 0, (90, 160))
             self.assertGreater(max(pixels) - min(pixels), 100, "the cover is empty")
+
+    def test_imported_captions_are_shown_and_highlighted(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        self.write("work/projects/motion/film/film.js", CAPTION_FILM)
+        self.write("work/projects/motion/film/style.css", CAPTION_STYLE)
+        srt = self.write("text.srt", "")
+        srt.write_bytes(CAPTION_SRT.encode("cp1250"))
+        self.assertIn("Windows-1250", self.reels("captions", self.project, srt))
+        shares = []
+        for moment in ("0.1", "0.3", "0.9", "1.5"):
+            out = self.root / f"{moment}.png"
+            self.reels("cover", self.project, "--at", moment, "--size", "1080p", "--out", out)
+            pixels = raw_picture(out, 0, (270, 480))
+            shares.append((sum(value > 200 for value in pixels), sum(100 < value < 160 for value in pixels)))
+        (bright_0, dim_0), (bright_1, dim_1), (bright_2, dim_2), (bright_3, dim_3) = shares
+        self.assertEqual((bright_0, dim_0), (0, 0), "a caption is visible before its time")
+        self.assertGreater(min(bright_1, dim_1), 100, "the first word is not highlighted alone")
+        self.assertGreater(bright_2, bright_1 * 1.5)
+        self.assertLess(dim_2, dim_1 / 3)
+        self.assertEqual((bright_3, dim_3), (0, 0), "a caption stays after its time")
 
     def test_broken_page_reports_its_own_error(self) -> None:
         self.write("work/projects/motion/film/film.js", "throw new Error('broken scene');")

@@ -33,7 +33,6 @@
 **Planned**
 
 - HyperFrames render engine
-- Automatic check of caption timing
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
 
@@ -105,6 +104,7 @@ In every new terminal, run the `activate` line again before you use `reels`.
 | `reels check <project>` | checks the settings and safe margins |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
+| `reels captions <project> file.srt` | imports captions and checks their timing |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |

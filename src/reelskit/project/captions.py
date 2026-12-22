@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import codecs
+import json
+import re
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
+from itertools import pairwise
+from pathlib import Path
+
+from reelskit.schema import build, read_object
+from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
+
+FILE_NAME = "captions.json"
+FALLBACK_ENCODING = "cp1250"
+STREAM_WORDS = 3
+STREAM_GAP_S = 0.2
+_ARROW = "-->"
+_TIME = r"(\d+):([0-5]?\d):([0-5]?\d)[,.](\d{1,3})"
+_TIMES = re.compile(rf"\s*{_TIME}\s*{_ARROW}\s*{_TIME}(\s.*)?")
+_STYLE = re.compile(r"</?[a-zA-Z][^>]*>|\{\\[^}]*\}")
+_POLISH = re.compile("[ąćęłńóśźż]", re.IGNORECASE)
+
+
+@dataclass(frozen=True, slots=True)
+class Caption:
+    start: float
+    end: float
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class CaptionFile:
+    captions: tuple[Caption, ...]
+
+
+def clock(second: float) -> str:
+    minutes, rest = divmod(round(second, 3), 60)
+    return f"{int(minutes)}:{rest:06.3f}"
+
+
+def _label(number: int, caption: Caption) -> str:
+    return f"caption {number} ({clock(caption.start)} to {clock(caption.end)})"
+
+
+def decode(content: bytes) -> tuple[str, str]:
+    """Return the text and its encoding. Old subtitle editors save Polish text as Windows-1250."""
+    if content.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return content.decode("utf-16"), "UTF-16"
+    try:
+        return content.decode("utf-8-sig"), "UTF-8"
+    except UnicodeDecodeError:
+        return content.decode(FALLBACK_ENCODING), "Windows-1250"
+
+
+def _seconds(hours: str, minutes: str, seconds: str, fraction: str) -> float:
+    return int(hours) * 3600 + int(minutes) * 60 + int(seconds) + int(fraction.ljust(3, "0")) / 1000
+
+
+def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
+    """Read SRT blocks and list the ones that cannot be used. Styling tags are removed."""
+    captions: list[Caption] = []
+    problems: list[str] = []
+    last = "at the start of the file"
+    blocks = [block.strip().splitlines() for block in re.split(r"\n[ \t]*\n", "\n".join(text.splitlines()))]
+    for number, lines in enumerate(filter(None, blocks), start=1):
+        body = lines[1:] if lines[0].strip().isdigit() and len(lines) > 1 else lines
+        times = _TIMES.fullmatch(body[0])
+        if times is None:
+            reason = "cannot read the time" if _ARROW in body[0] else "text without a time"
+            problems.append(f"caption {number}, {last}: {reason}: '{body[0].strip()[:40]}'")
+            continue
+        words = _STYLE.sub("", "\n".join(line.strip() for line in body[1:])).strip()
+        caption = Caption(_seconds(*times.groups()[:4]), _seconds(*times.groups()[4:8]), words)
+        last = f"after {clock(caption.end)}"
+        if _ARROW in words:
+            problems.append(f"{_label(number, caption)}: an empty line is missing before the next caption")
+        elif not words:
+            problems.append(f"{_label(number, caption)}: has no text")
+        captions.append(caption)
+    if not captions and not problems:
+        problems.append("the file has no captions")
+    return captions, problems
+
+
+def timing_problems(captions: list[Caption], duration: float | None) -> list[str]:
+    problems: list[str] = []
+    for number, caption in enumerate(captions, start=1):
+        if caption.end <= caption.start:
+            problems.append(f"{_label(number, caption)}: ends before it starts")
+        if duration is not None and caption.end > duration:
+            problems.append(f"{_label(number, caption)}: ends after the film, which lasts {clock(duration)}")
+    for number, (previous, caption) in enumerate(pairwise(captions), start=2):
+        if caption.start < previous.end:
+            problems.append(
+                f"{_label(number, caption)}: overlaps caption {number - 1}, {clock(previous.end)} is its end"
+            )
+    return problems
+
+
+def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
+    """Join captions of a few words that follow each other, because people read them as one sentence."""
+    first = 1
+    phrase: Caption | None = None
+    short = False
+    for number, caption in enumerate(captions, start=1):
+        words = len(caption.text.split()) <= STREAM_WORDS
+        if phrase and short and words and caption.start - phrase.end <= STREAM_GAP_S:
+            phrase = Caption(phrase.start, caption.end, f"{phrase.text} {caption.text}")
+            continue
+        if phrase:
+            yield first, number - 1, phrase
+        first, phrase, short = number, caption, words
+    if phrase:
+        yield first, len(captions), phrase
+
+
+def reading_problems(captions: list[Caption]) -> list[str]:
+    """List captions that disappear before most people can read them."""
+    polish = any(_POLISH.search(caption.text) for caption in captions)
+    limit = POLISH_READING_SPEED_CPS if polish else READING_SPEED_CPS
+    problems: list[str] = []
+    for first, last, phrase in _phrases(captions):
+        length, shown = len(phrase.text), phrase.end - phrase.start
+        if shown > 0 and length / shown > limit:
+            name = (
+                _label(first, phrase) if first == last else f"captions {first} to {last} (from {clock(phrase.start)})"
+            )
+            problems.append(f"{name}: {length} characters in {shown:.1f} s, readers need {length / limit:.1f} s")
+    return problems
+
+
+def load(path: Path) -> list[Caption]:
+    return list(build(CaptionFile, read_object(path), path.name).captions)
+
+
+def save(path: Path, captions: list[Caption]) -> None:
+    content = json.dumps({"captions": [asdict(caption) for caption in captions]}, ensure_ascii=False, indent=2)
+    path.write_text(content + "\n", encoding="utf-8")

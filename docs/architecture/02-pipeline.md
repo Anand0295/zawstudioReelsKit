@@ -18,6 +18,7 @@ flowchart LR
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
+| `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
@@ -104,6 +105,37 @@ Each line of multi-line text becomes its own filter, because `drawtext` does not
 
 The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
+
+## `data/captions.json`
+
+`reels captions <folder> file.srt` creates it from an SRT file in UTF-8, UTF-16 or Windows-1250. Styling tags are removed.
+
+```json
+{ "captions": [{ "start": 0.5, "end": 2, "text": "First words" }] }
+```
+
+| Problem | Result |
+|---|---|
+| captions overlap, end before they start or after the film | `[FAIL]`, nothing is imported |
+| text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
+| more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
+
+Captions of up to three words that follow each other count as one sentence, because people read them together.
+The limits come from the Netflix guides for [English](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide)
+and [Polish](https://partnerhelp.netflixstudios.com/hc/en-us/articles/216787928-Polish-Timed-Text-Style-Guide), checked on 2026-12-22.
+
+A film page shows the captions with one helper:
+
+```js
+import { captions, createFilm } from 'motion';
+
+const file = await fetch('../data/captions.json').then((response) => response.json());
+const show = captions(document.getElementById('stage'), file.captions);
+createFilm({ duration, scenes, always: show, ready: document.fonts.ready });
+```
+
+Each caption is a `p.caption` with a `span.word` for every word. A word gets the class `spoken` when its turn comes.
+SRT holds one time per caption, so the turns inside a caption follow the length of the words. Use one word per caption for exact highlights.
 
 ## Events
 

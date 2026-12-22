@@ -1,12 +1,15 @@
 import json
+import socket
 import threading
 import time
 import unittest
+from http.client import HTTPConnection
 from typing import Any
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from reelskit.integrations.webhooks import (
+    LOOPBACK,
     SIGNATURE_HEADER,
     TOLERANCE_S,
     SignatureError,
@@ -20,6 +23,15 @@ from reelskit.integrations.webhooks import (
 SECRET = b"test-secret-0123456789"
 BODY = b'{"type": "render.finished", "data": {"project": "demo"}}'
 NOW = 1_800_000_000
+POLL_S = 0.01
+
+
+def has_ipv6() -> bool:
+    try:
+        socket.create_server(("::1", 0), family=socket.AF_INET6).close()
+    except OSError:
+        return False
+    return True
 
 
 class SignatureTests(unittest.TestCase):
@@ -54,7 +66,7 @@ class ServerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.received: list[dict[str, Any]] = []
         server = self.enterContext(make_server("127.0.0.1", 0, SECRET, self.received.append))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=[POLL_S], daemon=True).start()
         self.addCleanup(server.shutdown)
         self.url = f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -79,8 +91,21 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.post(BODY, f"t={int(time.time())},v1=é"), 401)
 
     def test_public_bind_is_refused(self) -> None:
-        with self.assertRaises(ValueError):
-            make_server("0.0.0.0", 0, SECRET, self.received.append)
+        for host in ("0.0.0.0", "::", "192.168.0.10", "example.com", ""):
+            with self.subTest(host=host), self.assertRaisesRegex(ValueError, "only binds to"):
+                make_server(host, 0, SECRET, self.received.append)
+
+    def test_every_allowed_host_answers(self) -> None:
+        for host in LOOPBACK:
+            if host == "::1" and not has_ipv6():
+                continue
+            with self.subTest(host=host), make_server(host, 0, SECRET, self.received.append) as server:
+                threading.Thread(target=server.serve_forever, args=[POLL_S], daemon=True).start()
+                connection = HTTPConnection(str(server.server_address[0]), server.server_address[1], timeout=10)
+                connection.request("POST", "/", BODY, {SIGNATURE_HEADER: sign(SECRET, BODY, int(time.time()))})
+                self.assertEqual(connection.getresponse().status, 202)
+                connection.close()
+                server.shutdown()
 
 
 if __name__ == "__main__":

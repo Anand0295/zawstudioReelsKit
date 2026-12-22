@@ -3,9 +3,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import socket
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from typing import Any, override
 
 SIGNATURE_HEADER = "X-Reels-Signature"
@@ -94,17 +96,33 @@ class WebhookHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+class LoopbackServer(ThreadingHTTPServer):
+    """HTTP server that starts at once. The standard one first asks DNS for the name of its own address."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+
+class LoopbackServerV6(LoopbackServer):
+    address_family = socket.AF_INET6
+
+
 def make_server(
     host: str,
     port: int,
     secret: bytes,
     on_event: Callable[[dict[str, Any]], None],
 ) -> ThreadingHTTPServer:
-    if host not in {"127.0.0.1", "localhost", "::1"}:
-        raise ValueError("the receiver only binds to loopback (127.0.0.1); use a proxy for external access")
+    if host not in LOOPBACK:
+        raise ValueError(f"the receiver only binds to {', '.join(LOOPBACK)}; use a proxy for external access")
     handler = type(
         "BoundWebhookHandler",
         (WebhookHandler,),
         {"secret": secret, "on_event": staticmethod(on_event)},
     )
-    return ThreadingHTTPServer((host, port), handler)
+    return LOOPBACK[host]((host, port), handler)
+
+
+LOOPBACK = {"127.0.0.1": LoopbackServer, "localhost": LoopbackServer, "::1": LoopbackServerV6}

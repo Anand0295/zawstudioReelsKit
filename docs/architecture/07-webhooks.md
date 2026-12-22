@@ -34,7 +34,7 @@ reels webhook serve --port 8765
 
 ## Security
 
-- The receiver binds only to `127.0.0.1`, `localhost` or `::1` and refuses `0.0.0.0`.
+- The receiver binds only to `127.0.0.1`, `localhost` or `::1` (IPv6), chosen with `--host`, and refuses every other address.
 - External access needs a TLS proxy outside this repository.
 - The secret never reaches the logs. See [05-access-tokens.md](05-access-tokens.md).
 

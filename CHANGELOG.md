@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- Animated films are drawn at the chosen size. Before, 4K was enlarged from a 1080p picture, so text looked soft.
 - `reels frames --at` refuses a moment outside the film instead of saving an empty frame.
 - `reels skills sync` removes skills and files that no longer exist in `.agents/skills` and leaves your own skills alone.
 - `reels webhook serve --host ::1` listens on the IPv6 loopback address.

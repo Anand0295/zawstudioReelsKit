@@ -41,11 +41,13 @@ class Camera:
         except Exception as error:
             raise MotionError(f"the film page did not start: {'; '.join(self.errors) or error}") from error
         self._page.evaluate("window.film.ready")
+        self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
 
     def shoot(self, time: float) -> bytes:
+        """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size."""
         self._page.evaluate("t => { window.film.seek(t) }", time)
-        options = {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True}
+        options = {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True, "clip": self._clip}
         return base64.b64decode(self._session.send("Page.captureScreenshot", options)["data"])
 
     def expose(self, times: Sequence[float]) -> list[bytes]:

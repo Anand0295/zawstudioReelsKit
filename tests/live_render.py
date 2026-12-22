@@ -1,3 +1,4 @@
+import itertools
 import json
 import shutil
 import subprocess
@@ -135,6 +136,17 @@ class MotionFilmTests(LiveTestCase):
             self.assertLess(shift, 1.5, f"other picture at {moment} s")
         self.assertAlmostEqual(sound_start(full), 1.2, delta=0.02)
         self.assertAlmostEqual(sound_start(preview), 0.8, delta=0.02)
+
+    def test_4k_film_is_sharper_than_an_enlarged_one(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        sharpness = {}
+        for size in ("1080p", "4k"):
+            out = self.root / f"{size}.mp4"
+            options = ("--from", "1.5", "--to", "1.6", "--quality", "draft", "--workers", "1")
+            self.reels("render", self.project, *options, "--size", size, "--out", out)
+            pixels = raw_picture(out, 0, (2160, 3840))
+            sharpness[size] = max(abs(a - b) for a, b in itertools.pairwise(pixels[2160 * 1500 : 2160 * 2300]))
+        self.assertGreater(sharpness["4k"], sharpness["1080p"] * 1.3)
 
     def test_review_sheet_has_every_requested_frame(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})

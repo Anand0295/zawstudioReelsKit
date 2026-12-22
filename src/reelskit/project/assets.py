@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Container
 from dataclasses import asdict, dataclass, replace
+from itertools import chain, count
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -92,16 +94,35 @@ def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -
     return problems
 
 
+def _files(root: Path) -> list[tuple[str, Path]]:
+    folders = [(kind, root / FOLDERS.get(kind, kind)) for kind in sorted(KINDS)]
+    return [
+        (kind, path)
+        for kind, folder in folders
+        for path in sorted(folder.rglob("*"))
+        if path.is_file() and path.name != ".gitkeep"
+    ]
+
+
+def _new_id(kind: str, path: Path, taken: Container[str]) -> str:
+    name = f"{kind}-{path.stem}".lower().replace(" ", "-")
+    typed = f"{name}{path.suffix.lower().replace('.', '-')}"
+    return next(option for option in chain((name, typed), (f"{typed}-{n}" for n in count(2))) if option not in taken)
+
+
 def scan(root: Path) -> list[AssetRecord]:
-    """Build records for files on disk, keeping the metadata already in the manifest."""
+    """Build records for files on disk, keeping the metadata and ids already in the manifest."""
     known = {record.path: record for record in load_manifest(root)}
+    files = [(kind, path, path.relative_to(root).as_posix()) for kind, path in _files(root)]
+    owners: dict[str, str] = {}
+    for _, _, relative in files:
+        if relative in known:
+            owners.setdefault(known[relative].id, relative)
     records: list[AssetRecord] = []
-    for kind in sorted(KINDS):
-        folder = root / FOLDERS.get(kind, kind)
-        if not folder.is_dir():
-            continue
-        for file_path in sorted(p for p in folder.rglob("*") if p.is_file() and p.name != ".gitkeep"):
-            relative = file_path.relative_to(root).as_posix()
-            draft = AssetRecord(f"{kind}-{file_path.stem.lower().replace(' ', '-')}", kind, relative, "")
-            records.append(replace(known.get(relative, draft), sha256=sha256_file(file_path)))
+    for kind, path, relative in files:
+        record = known.get(relative, AssetRecord("", kind, relative, ""))
+        if owners.get(record.id) != relative:
+            record = replace(record, id=_new_id(kind, path, owners))
+            owners[record.id] = relative
+        records.append(replace(record, sha256=sha256_file(path)))
     return records

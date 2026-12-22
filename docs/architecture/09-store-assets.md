@@ -43,7 +43,7 @@ e.g. `/work/assets/fonts/brand.ttf`.
 
 | Field | Rule |
 |---|---|
-| `id` | unique |
+| `id` | unique; `scan` adds the file type or a number when two files share a name, and never changes an id you already have |
 | `kind` | `brand`, `font`, `music`, `photo`, `video` or `copy` |
 | `path` | relative, without `..` or a drive |
 | `sha256` | sum of the file, compared on every check |

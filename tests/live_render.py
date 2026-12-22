@@ -65,6 +65,17 @@ createFilm({ duration: 2, scenes: [], always: show, ready: document.fonts.ready 
 """
 
 
+class ExampleTests(LiveTestCase):
+    def test_examples_render_with_one_command(self) -> None:
+        shutil.copytree(ROOT / "examples", self.root / "examples", ignore=shutil.ignore_patterns("out"))
+        for name, frames in (("text-film", "300"), ("animated-film", "360")):
+            with self.subTest(name):
+                self.assertIn("[OK] loudness", self.reels("render", Path("examples") / name))
+                streams = probe(self.root / f"examples/{name}/out/{name}.mp4")
+                self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (1080, frames))
+                self.assertEqual(streams["audio"]["sample_rate"], "48000")
+
+
 @unittest.skipIf(shutil.which("hyperframes") is None and "CI" not in os.environ, "HyperFrames is not installed")
 class HyperframesTests(LiveTestCase):
     def setUp(self) -> None:

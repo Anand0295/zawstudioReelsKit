@@ -16,6 +16,7 @@
   <a href="https://github.com/zawstudiodev/zawstudioReelsKit/releases/latest"><b>Download</b></a> ·
   <a href="#what-works">What works</a> ·
   <a href="#install">Install</a> ·
+  <a href="#examples">Examples</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#contributing">Contributing</a>
 </p>
@@ -93,6 +94,14 @@ reels render templates/project --quality draft --out work/sample.mp4
 ```
 
 In every new terminal, run the `activate` line again before you use `reels`.
+
+## Examples
+
+Two finished films show how scenes, sound and settings work together: a text film and an animated film with its own music. Both render with one command and are free to reuse. See [examples](examples/README.md).
+
+```sh
+reels render examples/animated-film
+```
 
 ## Commands
 

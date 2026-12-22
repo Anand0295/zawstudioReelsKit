@@ -31,7 +31,7 @@ This is a proposal. The order may change after the first community feedback.
 - [x] `src` layout with one subpackage per domain.
 - [x] Optional `hyperframes` provider (HTML and GSAP).
 - [x] Caption import from SRT with a timing check (`reels captions`).
-- [ ] Sample project in `examples/` that goes through every stage.
+- [x] Sample projects in `examples/` that go through every stage.
 
 ## Out of scope for now
 

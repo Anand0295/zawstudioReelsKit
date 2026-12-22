@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `examples/`: a text film and an animated film with its own music, free to reuse, with a brief, settings, captions and licenses. `reels ci` checks both.
 - `composition` in `film.json`: renders a HyperFrames project (HTML and GSAP) with `reels render`, `reels cover` and previews. HyperFrames is optional and installed separately.
 - `y` and `height` for the elements in `reel.json`: `reels check` finds titles and captions that Instagram, TikTok or YouTube cover with their interface, and `reels frames --zones` shades those places.
 - `reels captions <project> file.srt`: imports captions and finds overlaps, text without a time, captions past the end of the film and text that is too short on screen to read. `captions()` in `motion.js` shows them with highlighted words.

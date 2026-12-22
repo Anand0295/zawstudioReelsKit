@@ -1,0 +1,19 @@
+1
+00:00:00,200 --> 00:00:01,900
+Sound comes in on frame one
+
+2
+00:00:02,100 --> 00:00:03,900
+Every cut lands on a bar of music
+
+3
+00:00:04,100 --> 00:00:05,900
+Twelve dots are only noise
+
+4
+00:00:06,200 --> 00:00:08,800
+Apps cover the top and bottom
+
+5
+00:00:09,300 --> 00:00:11,800
+Copy it and change the words

@@ -72,7 +72,7 @@ Legend: ✓ mentioned in the source, — not mentioned in the source, which does
 - Treat a render engine such as HyperFrames or Remotion as an optional dependency.
 - Add **simple rule validation** (margins, LUFS, format), because it is easy to test.
 - Do not include modules that download other people's material without clear information about rights.
-- Show sample projects in `examples/` when the first reels are ready.
+- Show finished sample projects, which are now in `examples/`.
 
 ## 5. Cover in the profile grid
 

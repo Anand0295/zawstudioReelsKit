@@ -10,8 +10,8 @@
 | `tests` | `unittest discover -s tests` | exit code 0 |
 | `compile` | `compileall` for `src` and `tests` | no syntax errors |
 | `skills` | headers in `.agents/skills` | the name matches the folder and a description exists |
-| `projects` | `data/reel.json` in `work/projects/*` | format, fps, length and margins follow the rules |
-| `assets` | manifest and SHA-256 in `work/assets` | no problems |
+| `projects` | the same as `reels check`, for `work/projects/*` and `examples/*` | format, fps, length, margins and the film file follow the rules |
+| `assets` | manifest and SHA-256 in `work/assets` and `examples/assets` | no problems |
 | `privacy` | `git ls-files work` | nothing from `work/` is tracked |
 
 Every check returns `CheckResult(name, ok, message)`. The command exits with `1` when any check fails.

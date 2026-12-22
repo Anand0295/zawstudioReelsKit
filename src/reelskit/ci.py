@@ -10,6 +10,7 @@ from reelskit.agents import skills
 from reelskit.project import assets, config, workspace
 
 MIN_PYTHON = (3, 14)
+EXAMPLES = Path("examples")
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,21 +50,26 @@ def check_skills(root: Path) -> CheckResult:
 
 
 def check_projects(root: Path) -> CheckResult:
-    configs = sorted((root / workspace.PROJECTS).glob("*/data/reel.json"))
+    configs = [
+        path for home in (workspace.PROJECTS, EXAMPLES) for path in sorted((root / home).glob("*/data/reel.json"))
+    ]
     if not configs:
-        return CheckResult("projects", True, "no projects in work/projects (nothing to check)")
+        return CheckResult("projects", True, "no projects in work/projects or examples (nothing to check)")
     folders = [path.parents[1] for path in configs]
     problems = [f"{folder.name}: {problem}" for folder in folders for problem in config.check_project(folder)]
     return CheckResult("projects", not problems, "; ".join(problems) or f"{len(folders)} checked, all follow the rules")
 
 
 def check_assets(root: Path) -> CheckResult:
-    store = root / workspace.ASSETS
-    if not (store / assets.MANIFEST_NAME).exists():
-        return CheckResult("assets", True, "no manifest (nothing to check)")
-    records = assets.load_manifest(store)
-    problems = assets.verify(store, records, require_files=False)
-    return CheckResult("assets", not problems, "; ".join(problems) or f"{len(records)} entries match the manifest")
+    """Check both manifests. Files in ``work`` can be missing, files of the examples cannot."""
+    problems: list[str] = []
+    count = 0
+    for home, complete in ((workspace.ASSETS, False), (EXAMPLES / "assets", True)):
+        records = assets.load_manifest(root / home)
+        problems += assets.verify(root / home, records, require_files=complete)
+        count += len(records)
+    message = f"{count} entries match the manifest" if count else "no manifest (nothing to check)"
+    return CheckResult("assets", not problems, "; ".join(problems) or message)
 
 
 def check_privacy(root: Path) -> CheckResult:

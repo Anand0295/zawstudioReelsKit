@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "font-archivo-black",
+      "kind": "font",
+      "path": "fonts/ArchivoBlack-Regular.ttf",
+      "sha256": "dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180",
+      "license": "SIL Open Font License 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/archivoblack",
+      "tags": [
+        "titles"
+      ]
+    },
+    {
+      "id": "font-archivo-black-license",
+      "kind": "font",
+      "path": "fonts/OFL.txt",
+      "sha256": "4eb085b4f06e3c1625d8b577902bf639d480633635837bf2ed94d1a7b1b842f5",
+      "license": "SIL Open Font License 1.1",
+      "source": "https://github.com/google/fonts/tree/main/ofl/archivoblack",
+      "tags": [
+        "license"
+      ]
+    }
+  ]
+}

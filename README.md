@@ -53,6 +53,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\activate
 python -m pip install -e ".[motion]"
 playwright install chromium
+reels doctor
 ```
 
 ### macOS
@@ -67,6 +68,7 @@ python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[motion]"
 playwright install chromium
+reels doctor
 ```
 
 ### Linux
@@ -81,11 +83,12 @@ python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[motion]"
 playwright install --with-deps chromium
+reels doctor
 ```
 
 ### Check that it works
 
-This renders the sample animation to `work/sample.mp4`:
+`reels doctor` names every missing part with the command that installs it. It should end with `ready engines: ffmpeg, motion`. This renders the sample animation to `work/sample.mp4`:
 
 ```sh
 reels render templates/project --quality draft --out work/sample.mp4
@@ -97,6 +100,7 @@ In every new terminal, run the `activate` line again before you use `reels`.
 
 | Command | What it does |
 |---|---|
+| `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project in `work/projects/` |
 | `reels check <project>` | checks the settings and safe margins |
 | `reels recommend <project>` | suggests fps and size, with reasons |

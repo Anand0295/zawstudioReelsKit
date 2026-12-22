@@ -13,6 +13,7 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
+| `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, `data/reel.json` and the project folders |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |

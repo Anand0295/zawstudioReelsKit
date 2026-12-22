@@ -44,6 +44,7 @@ flowchart TB
 src/reelskit/
   standards.py     production rules shared by all modules
   ci.py            CI Runner checks
+  doctor.py        checks of the programs a render needs
   cli/             the reels command, one module per command group
   project/         scaffold, configuration, margins, workspace, assets
   delivery/        fps, size and quality: profiles, footage analysis, advice, encoder settings

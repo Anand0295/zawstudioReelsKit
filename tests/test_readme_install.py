@@ -1,5 +1,6 @@
 import unittest
 
+from reelskit import doctor
 from support import ROOT, load_script
 
 readme_install = load_script("readme_install")
@@ -18,6 +19,20 @@ class ReadmeInstallTests(unittest.TestCase):
                 self.assertIn("python", programs)
                 self.assertIn('pip install -e ".[motion]"', " ".join(project))
                 self.assertIn("reels render templates/project", project[-1])
+
+    def test_every_system_ends_the_installation_with_the_doctor(self) -> None:
+        for system, heading in readme_install.HEADINGS.items():
+            with self.subTest(system=system):
+                block = readme_install.code_block(self.readme, heading)
+                self.assertEqual(block.splitlines()[-1], "reels doctor")
+
+    def test_the_doctor_gives_the_commands_from_the_readme(self) -> None:
+        for system, key in (("windows", "win32"), ("macos", "darwin"), ("linux", "linux")):
+            block = readme_install.code_block(self.readme, readme_install.HEADINGS[system])
+            fixes = (doctor.PYTHON_FIX[key], doctor.FFMPEG_FIX[key], doctor.CHROMIUM_FIX[key], doctor.PACKAGES_FIX)
+            for fix in fixes:
+                with self.subTest(system=system, fix=fix):
+                    self.assertLessEqual(set(fix.replace("&&", "").split()), set(block.split()))
 
     def test_windows_stops_at_the_first_failed_command(self) -> None:
         for line in readme_install.commands(self.readme, "windows", "project"):

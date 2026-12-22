@@ -1,0 +1,87 @@
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from reelskit import doctor
+from reelskit.cli.app import main
+from reelskit.doctor import Finding
+
+SYSTEMS = ("win32", "darwin", "linux")
+FILTER_LIST = " T.. drawtext          V->V       Draw text.\n ... loudnorm          A->A       EBU R128.\n"
+TMIX = " TSC tmix              V->V       Mix frames.\n"
+ENCODER_LIST = " V....D libx264              H.264\n A....D aac                  AAC\n"
+
+
+class FfmpegTests(unittest.TestCase):
+    def check(self, filters: str, system: str = "linux") -> Finding:
+        def run(command: list[str], **_: object) -> mock.Mock:
+            return mock.Mock(stdout=filters if "-filters" in command else ENCODER_LIST)
+
+        with mock.patch("reelskit.doctor.subprocess.run", run), mock.patch("shutil.which"):
+            return doctor.check_ffmpeg(system)
+
+    def test_complete_build_is_accepted(self) -> None:
+        self.assertTrue(self.check(FILTER_LIST + TMIX).ok)
+
+    def test_missing_filter_is_named(self) -> None:
+        finding = self.check(FILTER_LIST, "darwin")
+        self.assertFalse(finding.ok)
+        self.assertIn("no tmix", finding.message)
+        self.assertIn("ffmpeg-full", finding.fix)
+
+    def test_missing_program_gives_the_command_for_each_system(self) -> None:
+        for system, program in zip(SYSTEMS, ("winget", "brew", "apt"), strict=True):
+            with self.subTest(system=system), mock.patch("reelskit.doctor.shutil.which", return_value=None):
+                finding = doctor.check_ffmpeg(system)
+                self.assertFalse(finding.ok)
+                self.assertIn("ffmpeg and ffprobe not found", finding.message)
+                self.assertIn(program, finding.fix)
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_missing_packages_are_named_and_block_the_browser_check(self) -> None:
+        with mock.patch("reelskit.doctor.importlib.util.find_spec", return_value=None):
+            self.assertIn("numpy, scipy, playwright", doctor.check_packages().message)
+            for system in SYSTEMS:
+                self.assertFalse(doctor.check_chromium(system).ok)
+
+    def test_write_access_leaves_nothing_behind(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.assertTrue(doctor.check_work_folder(root).ok)
+        self.assertEqual(list(root.iterdir()), [])
+        self.assertFalse(doctor.check_work_folder(root / "missing").ok)
+
+
+class VerdictTests(unittest.TestCase):
+    def verdict(self, *broken: str) -> tuple[int, str]:
+        names = doctor.ENGINES["motion"]
+        findings = [Finding(name, name not in broken, "state", f"repair {name}") for name in names]
+        with (
+            mock.patch.object(doctor, "examine", return_value=findings),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            return main(["doctor"]), output.getvalue()
+
+    def test_every_part_works(self) -> None:
+        code, output = self.verdict()
+        self.assertEqual(code, 0)
+        self.assertIn("[OK] ready engines: ffmpeg, motion", output)
+        self.assertNotIn("Fix", output)
+
+    def test_text_films_work_without_the_browser(self) -> None:
+        code, output = self.verdict("chromium", "packages")
+        self.assertEqual(code, 0)
+        self.assertRegex(output, r"ready engines: ffmpeg\n")
+        self.assertIn("Fix: repair chromium", output)
+
+    def test_no_engine_works_without_ffmpeg(self) -> None:
+        code, output = self.verdict("ffmpeg")
+        self.assertEqual(code, 1)
+        self.assertIn("[FAIL] ready engines: none", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

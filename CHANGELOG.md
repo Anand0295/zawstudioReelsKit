@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `reels doctor`: checks Python, ffmpeg, the motion packages, Chromium and write access, and prints the install command for each missing part.
 - `motion` engine: films from `data/motion.json` with HTML, SVG and WebGL animation, motion blur and up to 60 fps.
 - `reels recommend`: suggests fps and size from the content type, the platform and the footage, with reasons.
 - Footage analysis that finds repeated frames in clips saved as 60 fps and warns about clips too small for a full-screen crop.

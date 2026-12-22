@@ -18,6 +18,7 @@ from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 
+PACKAGES = ("numpy", "scipy", "playwright")
 CHUNK_FRAMES = 24
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
@@ -29,7 +30,7 @@ def _run(command: list[str], data: bytes | None = None) -> None:
 
 
 def _require_tools() -> None:
-    missing = [name for name in ("numpy", "scipy", "playwright") if importlib.util.find_spec(name) is None]
+    missing = [name for name in PACKAGES if importlib.util.find_spec(name) is None]
     if missing:
         raise MotionError(f"missing packages: {', '.join(missing)}. Run: pip install -e .[motion]")
     if shutil.which("ffmpeg") is None:

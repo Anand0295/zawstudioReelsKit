@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from reelskit import ci
+from reelskit.film.hyperframes import INSTALL, PROGRAM
 from reelskit.motion.render import PACKAGES
 from reelskit.project import workspace
 
@@ -30,17 +31,25 @@ PACKAGES_FIX = 'python -m pip install -e ".[motion]"'
 FILTERS = ("drawtext", "loudnorm", "tmix")
 ENCODERS = ("libx264", "aac")
 SHARED = ("python", "ffmpeg", "work folder")
-ENGINES = {"ffmpeg": SHARED, "motion": (*SHARED, "packages", "chromium")}
+ENGINES = {
+    "ffmpeg": SHARED,
+    "motion": (*SHARED, "packages", "chromium"),
+    "hyperframes": (*SHARED, "hyperframes"),
+}
 
 
 @dataclass(frozen=True, slots=True)
 class Finding:
-    """One checked part. ``fix`` is a command or a piece of advice for a part that does not work."""
+    """One checked part. ``fix`` is a command or a piece of advice for a part that does not work.
+
+    An ``optional`` part is only for people who already use that engine.
+    """
 
     name: str
     ok: bool
     message: str
     fix: str = ""
+    optional: bool = False
 
 
 def check_python(system: str) -> Finding:
@@ -98,6 +107,16 @@ def check_chromium(system: str) -> Finding:
     return Finding("chromium", True, f"version {version} starts")
 
 
+def check_hyperframes() -> Finding:
+    program = shutil.which(PROGRAM)
+    if program is None:
+        return Finding(PROGRAM, False, "not installed", f"{INSTALL} (needs Node.js 22.19 or newer)", optional=True)
+    result = subprocess.run([program, "--version"], capture_output=True, text=True, check=False)
+    ok = result.returncode == 0
+    message = f"version {result.stdout.strip()} starts" if ok else "is installed but does not start"
+    return Finding(PROGRAM, ok, message, INSTALL, optional=True)
+
+
 def examine(root: Path) -> list[Finding]:
     system = sys.platform if sys.platform in FFMPEG_FIX else "linux"
     return [
@@ -106,6 +125,7 @@ def examine(root: Path) -> list[Finding]:
         check_work_folder(root),
         check_packages(),
         check_chromium(system),
+        check_hyperframes(),
     ]
 
 

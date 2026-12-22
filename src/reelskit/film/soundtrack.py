@@ -27,11 +27,20 @@ def tone(duration: float, lufs: float) -> list[str]:
     ]
 
 
-def _length(file: Path) -> float:
+def _first_sound(file: Path) -> dict[str, str]:
+    """Return the length of a file and the index of its first sound stream, when there is one."""
     command = ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration:stream=index"]
     result = subprocess.run([*command, "-of", "default=nw=1", str(file)], capture_output=True, text=True, check=False)
-    values = dict(line.split("=", 1) for line in result.stdout.splitlines())
-    if result.returncode != 0 or "index" not in values:
+    return dict(line.split("=", 1) for line in result.stdout.splitlines()) if result.returncode == 0 else {}
+
+
+def has_sound(file: Path) -> bool:
+    return "index" in _first_sound(file)
+
+
+def _length(file: Path) -> float:
+    values = _first_sound(file)
+    if "index" not in values:
         raise ValueError(f"cannot read any sound from {file.name}")
     return float(values["duration"])
 

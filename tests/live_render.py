@@ -1,11 +1,13 @@
 import itertools
 import json
+import os
 import shutil
 import subprocess
 import time
 import unittest
+from pathlib import Path
 
-from live_support import LiveTestCase, picture_distance, probe, raw_picture, sound_start
+from live_support import LiveTestCase, picture_distance, probe, raw_picture, run, sound_start
 from support import ROOT
 
 SCORE = """
@@ -32,6 +34,19 @@ def compose():
 """
 
 
+COMPOSITION = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; background: #000; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+.clip { position: absolute; left: 0; width: 1080px; height: 960px; background: #fff; }
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1080" data-height="1920"
+  data-no-timeline>
+  <div id="top" class="clip" style="top: 0" data-start="0" data-duration="1.5"></div>
+  <div id="bottom" class="clip" style="top: 960px" data-start="1.5" data-duration="1.5"></div>
+  SOUND
+</div></body></html>
+"""
 LATE_FAILURE = """
 window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene'); } };
 """
@@ -48,6 +63,53 @@ const file = await fetch('../data/captions.json').then((response) => response.js
 const show = captions(document.getElementById('stage'), file.captions);
 createFilm({ duration: 2, scenes: [], always: show, ready: document.fonts.ready });
 """
+
+
+@unittest.skipIf(shutil.which("hyperframes") is None and "CI" not in os.environ, "HyperFrames is not installed")
+class HyperframesTests(LiveTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "page")
+        self.project = self.root / "work/projects/page"
+        self.film = {"duration_s": 3, "composition": "work/projects/page/film/index.html"}
+        self.page = self.write("work/projects/page/film/index.html", COMPOSITION.replace("SOUND", ""))
+        self.write("work/projects/page/data/film.json", self.film)
+
+    def halves(self, file: Path, moment: float) -> tuple[int, int]:
+        top, bottom = raw_picture(file, moment, (1, 2))
+        return top, bottom
+
+    def test_film_with_sound_a_preview_and_a_4k_cover(self) -> None:
+        tone = "sine=frequency=300:duration=3,volume=0.1"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", tone, self.page.parent / "tone.wav")
+        sound = '<audio id="tone" src="tone.wav" data-start="0" data-duration="3"></audio>'
+        self.page.write_text(COMPOSITION.replace("SOUND", sound), encoding="utf-8")
+        self.reels("check", self.project)
+        output = self.reels("render", self.project, "--quality", "draft", "--fps", "30")
+        self.assertIn("[OK] loudness", output)
+        out = self.project / "out/page.mp4"
+        streams = probe(out)
+        self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (720, "90"))
+        self.assertGreater(self.halves(out, 1.4)[0], 200)
+        self.assertGreater(self.halves(out, 1.6)[1], 200)
+
+        self.reels("render", self.project, "--quality", "draft", "--fps", "30", "--from", "1", "--to", "2")
+        preview = self.project / "out/page.preview.mp4"
+        self.assertEqual(probe(preview)["video"]["nb_frames"], "30")
+        self.assertGreater(self.halves(preview, 0.4)[0], 200)
+        self.assertGreater(self.halves(preview, 0.6)[1], 200)
+
+        self.reels("cover", self.project, "--at", "2", "--size", "4k")
+        cover = self.project / "out/cover.png"
+        self.assertEqual((probe(cover)["video"]["width"], probe(cover)["video"]["height"]), (2160, 3840))
+        self.assertEqual(self.halves(cover, 0), (0, 255))
+
+    def test_silent_film_passes_and_a_short_one_is_explained(self) -> None:
+        self.assertNotIn("loudness", self.reels("render", self.project, "--quality", "draft", "--fps", "30"))
+        self.assertNotIn("audio", probe(self.project / "out/page.mp4"))
+        self.write("work/projects/page/data/film.json", self.film | {"duration_s": 5})
+        output = self.reels("render", self.project, "--quality", "draft", "--fps", "30", code=2)
+        self.assertIn("the composition ends at 3 s, but duration_s in film.json is 5", output)
 
 
 class TextFilmTests(LiveTestCase):

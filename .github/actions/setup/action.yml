@@ -6,7 +6,7 @@ inputs:
     description: Optional dependency groups to install
     default: dev,motion
   media:
-    description: Set to true to install ffmpeg and Chromium
+    description: Set to true to install ffmpeg, Chromium and HyperFrames
     default: "false"
 
 runs:
@@ -40,3 +40,15 @@ runs:
       shell: bash
       run: |
         if [ "${RUNNER_OS}" = Linux ]; then playwright install --with-deps chromium; else playwright install chromium; fi
+
+    - if: inputs.media == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"
+
+    - name: Install HyperFrames
+      if: inputs.media == 'true'
+      shell: bash
+      run: |
+        version="$(python -c 'from reelskit.film.hyperframes import VERSION; print(VERSION)')"
+        npm install --global --no-fund --no-audit --loglevel=error "hyperframes@${version}"

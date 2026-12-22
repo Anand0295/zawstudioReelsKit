@@ -78,6 +78,8 @@ When a project has both files, `reels render` uses `motion.json`.
 | `audio_lufs` | no | default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 
+| `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
+
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.

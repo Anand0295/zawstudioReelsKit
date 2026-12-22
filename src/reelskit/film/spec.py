@@ -7,8 +7,15 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.schema import build, read_object
-from reelskit.standards import TARGET_LUFS
+from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
 
+COMPOSITION_DEFAULTS = {
+    "provider": "hyperframes",
+    "size": list(LAYOUT_SIZE),
+    "background": "#000000",
+    "font": "",
+    "scenes": [],
+}
 CHAR_WIDTH_RATIO = 0.56
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -88,6 +95,8 @@ class Audio:
 
 @dataclass(frozen=True, slots=True)
 class FilmSpec:
+    """Text film made of scenes, or a HyperFrames film whose picture and sound come from its ``composition``."""
+
     duration_s: float
     size: tuple[int, int]
     background: str
@@ -98,6 +107,7 @@ class FilmSpec:
     audio_lufs: float = TARGET_LUFS
     logo: str | None = None
     audio: Audio | None = None
+    composition: str | None = None
 
     @property
     def expected_lufs(self) -> float:
@@ -106,7 +116,8 @@ class FilmSpec:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FilmSpec:
-        return build(cls, data, "film.json")
+        """Read ``film.json``. A film with a composition needs no background, font or scenes."""
+        return build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
 
     def scaled(self, factor: float) -> FilmSpec:
         """Return the film with every position and font size multiplied, so that text stays sharp at any size."""

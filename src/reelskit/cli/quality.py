@@ -20,6 +20,9 @@ def _ci(args: argparse.Namespace) -> int:
 def _doctor(_: argparse.Namespace) -> int:
     findings = doctor.examine(Path.cwd())
     for finding in findings:
+        if finding.optional and not finding.ok:
+            print(f"[--] {finding.name}: {finding.message}, optional\n       Install: {finding.fix}")
+            continue
         print(console.status(finding.ok, f"{finding.name}: {finding.message}"))
         if not finding.ok:
             print(f"       Fix: {finding.fix}")

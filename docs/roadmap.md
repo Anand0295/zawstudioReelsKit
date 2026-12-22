@@ -29,7 +29,7 @@ This is a proposal. The order may change after the first community feedback.
 - [x] Private `work/` folder separated from the code.
 - [x] Project, documentation and skills in English.
 - [x] `src` layout with one subpackage per domain.
-- [ ] `hyperframes` provider (HTML and GSAP), after checking its version and license.
+- [x] Optional `hyperframes` provider (HTML and GSAP).
 - [x] Caption import from SRT with a timing check (`reels captions`).
 - [ ] Sample project in `examples/` that goes through every stage.
 

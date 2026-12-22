@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+from math import isinf
+from pathlib import Path
+
+from reelskit.delivery.encoding import video_arguments
+from reelskit.delivery.profiles import Quality, Size
+from reelskit.delivery.timing import Span
+from reelskit.film.soundtrack import has_sound
+from reelskit.film.spec import FilmSpec
+from reelskit.sound.loudness import analyse, loudnorm_after
+from reelskit.standards import LAYOUT_SIZE
+
+PROGRAM = "hyperframes"
+VERSION = "0.10.63"
+INSTALL = f"npm install -g {PROGRAM}@{VERSION}"
+PRIVATE = {"HYPERFRAMES_NO_TELEMETRY": "1", "DO_NOT_TRACK": "1", "HYPERFRAMES_NO_UPDATE_CHECK": "1", "NO_COLOR": "1"}
+INTERMEDIATE_CRF = 6
+
+
+def _run(command: list[str], name: str) -> str:
+    environment = os.environ | PRIVATE
+    result = subprocess.run(
+        command, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+    )
+    if result.returncode != 0:
+        details = (result.stderr.strip() or result.stdout.strip())[-600:]
+        raise RuntimeError(f"{name} failed: {details}")
+    return result.stdout
+
+
+def build_capture_command(program: str, spec: FilmSpec, root: Path, span: Span, out: Path, size: Size) -> list[str]:
+    """Build the command that draws a range of frames, at the layout size or in 4K."""
+    page = (root / (spec.composition or "")).resolve()
+    command = [program, "render", str(page.parent), "--output", str(out), "--fps", str(spec.fps), "--quiet"]
+    if page.name != "index.html":
+        command += ["--composition", page.name]
+    command += ["--start", f"{span.start:.6f}", "--end", f"{span.start + span.duration:.6f}"]
+    return [*command, "--resolution", "portrait-4k" if size.width > LAYOUT_SIZE[0] else "portrait"]
+
+
+def _capture(spec: FilmSpec, root: Path, span: Span, out: Path, size: Size, *options: str) -> None:
+    program = shutil.which(PROGRAM)
+    if program is None:
+        raise RuntimeError(f"{PROGRAM} was not found in PATH")
+    _run([*build_capture_command(program, spec, root, span, out, size), *options], PROGRAM)
+
+
+def _require_length(file: Path, spec: FilmSpec, span: Span) -> None:
+    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames"]
+    frames = int(_run([*command, "-of", "default=nw=1:nk=1", str(file)], "ffprobe"))
+    if frames < len(span.frames):
+        length = span.start + frames / spec.fps
+        raise RuntimeError(f"the composition ends at {length:g} s, but duration_s in film.json is {spec.duration_s:g}")
+
+
+def _sound(raw: Path, spec: FilmSpec, whole: bool) -> list[str]:
+    """Level the sound of a whole film. A preview keeps the volume of the composition, because its rest is unknown."""
+    if not has_sound(raw):
+        return []
+    arguments = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    if whole and not isinf((measured := analyse(raw, target=spec.audio_lufs)).integrated):
+        arguments += ["-af", f"{loudnorm_after(measured, spec.audio_lufs)},aresample=48000"]
+    return arguments
+
+
+def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
+    """Draw the film with HyperFrames, then encode it with the settings that all engines share."""
+    part = span or Span(0, round(spec.duration_s * spec.fps), spec.fps)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="reels-hyperframes-") as temporary:
+        raw = Path(temporary) / "raw.mp4"
+        effort = "draft" if quality.name == "draft" else "high"
+        _capture(spec, root, part, raw, size, "--quality", effort, "--crf", str(INTERMEDIATE_CRF))
+        _require_length(raw, spec, part)
+        command = ["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-map", "0:v:0"]
+        command += ["-vf", f"scale={size.width}:{size.height}:flags=lanczos", *video_arguments(spec.fps, size, quality)]
+        command += [*_sound(raw, spec, span is None), "-t", f"{part.duration:.6f}", "-movflags", "+faststart", str(out)]
+        _run(command, "ffmpeg")
+    return out
+
+
+def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+    """Save one frame as PNG, without video compression."""
+    with tempfile.TemporaryDirectory(prefix="reels-hyperframes-") as temporary:
+        folder = Path(temporary) / "frames"
+        _capture(spec, root, frame, folder, size, "--format", "png-sequence")
+        picture = next(iter(sorted(folder.glob("*.png"))), None)
+        if picture is None:
+            raise RuntimeError(f"the composition has no picture at {frame.start:g} s")
+        scale = f"scale={size.width}:{size.height}:flags=lanczos"
+        command = ["ffmpeg", "-y", "-v", "error", "-i", str(picture), "-vf", scale]
+        _run([*command, "-frames:v", "1", "-update", "1", str(out)], "ffmpeg")
+    return out

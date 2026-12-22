@@ -26,13 +26,12 @@
 - Simple text films with fades and a soundtrack
 - 24 to 60 fps in 720p, 1080p and 4K, with a recommendation for your content
 - Original music and sound effects, mastered to −14 LUFS
-- Safe margin and loudness checks
+- Your own music or voice, and captions imported from SRT
+- Checks of loudness, caption timing, margins and the places that apps cover
+- Previews of one part of a film and sharp cover images
+- Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
 - 15 [agent skills](docs/skills.md) for Codex and Claude Code
 - Signed webhooks and a local event log
-
-**Planned**
-
-- HyperFrames render engine
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
 

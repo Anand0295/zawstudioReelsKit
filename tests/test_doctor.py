@@ -77,6 +77,17 @@ class VerdictTests(unittest.TestCase):
         self.assertRegex(output, r"ready engines: ffmpeg\n")
         self.assertIn("Fix: repair chromium", output)
 
+    def test_missing_optional_part_is_not_a_failure(self) -> None:
+        missing = Finding("hyperframes", False, "not installed", "npm install", optional=True)
+        parts = [Finding(name, True, "state") for name in doctor.ENGINES["motion"]]
+        with (
+            mock.patch.object(doctor, "examine", return_value=[*parts, missing]),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(main(["doctor"]), 0)
+        self.assertIn("[--] hyperframes: not installed, optional\n       Install: npm install", output.getvalue())
+        self.assertNotIn("FAIL", output.getvalue())
+
     def test_no_engine_works_without_ffmpeg(self) -> None:
         code, output = self.verdict("ffmpeg")
         self.assertEqual(code, 1)

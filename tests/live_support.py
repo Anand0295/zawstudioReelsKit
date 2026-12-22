@@ -30,7 +30,7 @@ def run(*command: str | Path, cwd: Path = ROOT) -> subprocess.CompletedProcess[s
 
 def raw_picture(file: Path, moment: float, size: tuple[int, int], crop: str = "", pixels: str = "gray") -> bytes:
     """Return the pixels of one frame, optionally cropped with an ffmpeg expression such as ``iw:200:0:800``."""
-    filters = f"{f'crop={crop},' if crop else ''}scale={size[0]}:{size[1]},format={pixels}"
+    filters = f"{f'crop={crop},' if crop else ''}scale={size[0]}:{size[1]}:flags=area,format={pixels}"
     command = ["ffmpeg", "-v", "error", *(("-ss", str(moment)) if moment else ()), "-i", str(file)]
     command += ["-frames:v", "1", "-vf", filters, "-f", "rawvideo", "-"]
     return subprocess.run(command, capture_output=True, check=True).stdout

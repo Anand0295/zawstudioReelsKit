@@ -13,6 +13,7 @@ from reelskit.delivery.settings import Choice, Settings, engine_file, read_json,
 from reelskit.delivery.timing import Span, choose_span, require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
+from reelskit.film.soundtrack import has_sound
 from reelskit.film.validation import validate_film
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
@@ -99,17 +100,18 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
 
 def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
     root = Path.cwd()
-    spec = replace(film.load_spec(path), fps=settings.fps)
+    spec = film.load_spec(path)
+    spec = replace(spec, fps=settings.fps, provider=args.provider or spec.provider)
     if problems := validate_film(spec, root):
         raise ValueError("; ".join(problems))
-    provider = require_provider(args.provider or spec.provider)
+    provider = require_provider(spec.provider)
     span = choose_span(args.start, args.end, spec.duration_s, spec.fps) if _is_preview(args) else None
 
     def job() -> Path:
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(args.project_dir.name, provider.name, settings, span, job)
-    return spec.expected_lufs
+    return spec.expected_lufs if has_sound(out) else None
 
 
 def _output(args: argparse.Namespace) -> Path:

@@ -2,21 +2,40 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.spec import FilmSpec, Scene, is_hex_color
 from reelskit.project.margins import Element, violations
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
 
 
-def _film_problems(spec: FilmSpec, root: Path) -> list[str]:
+def _shared_problems(spec: FilmSpec) -> list[str]:
     problems: list[str] = []
     if spec.fps not in FRAME_RATES:
         problems.append(f"fps must be one of: {', '.join(map(str, FRAME_RATES))}")
     if spec.size != LAYOUT_SIZE:
         problems.append("size is the layout and must be 1080 x 1920, choose the output with --size")
-    if not is_hex_color(spec.background):
-        problems.append(f"invalid background color: {spec.background}")
     if not MIN_DURATION_S <= spec.duration_s <= MAX_DURATION_S:
         problems.append(f"film length must be from {MIN_DURATION_S} to {MAX_DURATION_S} seconds")
+    return problems
+
+
+def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
+    problems: list[str] = []
+    if spec.provider != HYPERFRAMES:
+        problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
+    if page.suffix.lower() != ".html" or not page.is_file():
+        problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
+    if unused := [name for name in ("scenes", "logo", "audio") if getattr(spec, name)]:
+        problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
+    return problems
+
+
+def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
+    problems: list[str] = []
+    if spec.provider == HYPERFRAMES:
+        problems.append(f"the provider '{HYPERFRAMES}' needs a composition, the path to its HTML file")
+    if not is_hex_color(spec.background):
+        problems.append(f"invalid background color: {spec.background}")
     for font in spec.fonts:
         if not (root / font).is_file():
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
@@ -48,7 +67,10 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
 
 def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     """Return every rule the spec breaks. An empty list means it can be rendered."""
-    problems = _film_problems(spec, root)
+    problems = _shared_problems(spec)
+    if spec.composition is not None:
+        return problems + _composition_problems(spec, root / spec.composition)
+    problems += _text_problems(spec, root)
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
         problems += _scene_problems(index, scene, spec)

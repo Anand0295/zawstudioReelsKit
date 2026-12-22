@@ -48,6 +48,8 @@ def noise(duration: float, rng: np.random.Generator, channels: int = 1) -> Audio
 
 
 def filtered(x: Audio, kind: str, cutoff: float | tuple[float, float], order: int = 2) -> Audio:
+    if not x.size:
+        return x.copy()
     sections: Any = signal.butter(order, cutoff, kind, fs=SR, output="sos")
     result: Audio = signal.sosfilt(sections, x, axis=0)
     return result

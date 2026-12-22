@@ -10,6 +10,7 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, engine_file, read_json, resolve
+from reelskit.delivery.timing import require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import validate_film
@@ -122,6 +123,8 @@ def _frames(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     spec = motion.load_spec(project / "data" / "motion.json")
     times = args.at or [spec.duration * (index + 0.5) / REVIEW_FRAMES for index in range(REVIEW_FRAMES)]
+    for time_s in times:
+        require_moment(time_s, spec.duration)
     out = motion_render.contact_sheet(spec, Path.cwd(), times, args.out or project / "out" / "frames.png")
     console.success(f"saved a sheet of {len(times)} frames: {out}")
     return 0

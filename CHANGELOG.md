@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- `reels frames --at` refuses a moment outside the film instead of saving an empty frame.
 - `reels skills sync` removes skills and files that no longer exist in `.agents/skills` and leaves your own skills alone.
 - `reels webhook serve --host ::1` listens on the IPv6 loopback address.
 - The webhook answers 401 to a signature with non-ASCII characters and 400 to a body that is not UTF-8, instead of closing the connection.

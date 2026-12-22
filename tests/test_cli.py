@@ -53,6 +53,13 @@ class CommandTests(unittest.TestCase):
                     self.assertEqual(main([command, str(project)]), code)
                     self.assertRegex(self.errors.getvalue(), rf"motion\.json: {field} must be a (whole )?number")
 
+    def test_review_sheet_refuses_moments_outside_the_film(self) -> None:
+        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        for value in ("99", "4", "-1", "nan"):
+            with self.subTest(value=value):
+                self.assertEqual(main(["frames", "reel", "--at", "1", value]), 2)
+        self.assertEqual(self.errors.getvalue().count("outside the film, choose a moment from 0 to less than 4 s"), 4)
+
     def test_render_needs_at_least_one_worker(self) -> None:
         for value in ("0", "-2", "two"):
             with self.subTest(value=value), self.assertRaises(SystemExit) as stopped:

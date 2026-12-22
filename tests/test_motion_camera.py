@@ -1,6 +1,7 @@
 import unittest
+from unittest import mock
 
-from reelskit.motion.camera import Camera
+from reelskit.motion.camera import CAPTURE_ATTEMPTS, Camera, MotionError
 
 
 class FakeCamera(Camera):
@@ -28,6 +29,30 @@ class ExposureTests(unittest.TestCase):
 
     def test_single_sample_is_captured_once(self) -> None:
         self.assertEqual(self.camera.expose([0.5]), [b"0.5"])
+
+
+class RefusedScreenshotTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.camera = Camera.__new__(Camera)
+        self.page, self.session = mock.Mock(), mock.Mock()
+        self.camera._page, self.camera._session, self.camera._clip = self.page, self.session, {}
+
+    def test_refused_screenshot_is_taken_again(self) -> None:
+        self.session.send.side_effect = [Exception("Unable to capture screenshot"), {"data": "b2s="}]
+        self.assertEqual(self.camera.shoot(1), b"ok")
+        self.page.evaluate.assert_called_once()
+
+    def test_lasting_refusal_is_explained(self) -> None:
+        self.session.send.side_effect = Exception("Unable to capture screenshot")
+        with self.assertRaisesRegex(MotionError, "cannot capture 1.5 s of the film: Unable"):
+            self.camera.photograph(1.5)
+        self.assertEqual(self.session.send.call_count, CAPTURE_ATTEMPTS)
+
+    def test_page_that_fails_during_the_film_is_explained(self) -> None:
+        self.page.evaluate.side_effect = Exception("card is not defined")
+        with self.assertRaisesRegex(MotionError, "failed at 2 s: card is not defined"):
+            self.camera.shoot(2)
+        self.session.send.assert_not_called()
 
 
 if __name__ == "__main__":

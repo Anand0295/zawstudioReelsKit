@@ -47,12 +47,12 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path)
     command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
     command += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format=yuv444p", "-fps_mode", "passthrough"]
     command += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    pipe = cast(BinaryIO, process.stdin)
-    with contextlib.suppress(BrokenPipeError):
-        for frame in frames:
-            pipe.write(b"".join(camera.expose(spec.sample_times(frame))))
-    _, errors = process.communicate()
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        pipe = cast(BinaryIO, process.stdin)
+        with contextlib.suppress(BrokenPipeError):
+            for frame in frames:
+                pipe.write(b"".join(camera.expose(spec.sample_times(frame))))
+        _, errors = process.communicate()
     if process.returncode != 0:
         raise MotionError(errors.decode("utf-8", "replace")[-1500:])
 

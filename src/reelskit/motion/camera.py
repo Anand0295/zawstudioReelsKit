@@ -9,6 +9,8 @@ from reelskit.motion.spec import MotionSpec
 
 START_TIMEOUT_MS = 30_000
 JPEG_QUALITY = 96
+CAPTURE_ATTEMPTS = 5
+CAPTURE_PAUSE_MS = 200
 _WATCH_ERRORS = """
 for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
@@ -45,9 +47,23 @@ class Camera:
         self._session = self._page.context.new_cdp_session(self._page)
 
     def _screenshot(self, time: float, options: dict[str, Any]) -> bytes:
-        """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size."""
-        self._page.evaluate("t => { window.film.seek(t) }", time)
-        return base64.b64decode(self._session.send("Page.captureScreenshot", options | {"clip": self._clip})["data"])
+        """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size.
+
+        Chrome sometimes refuses a single screenshot, so a refused one is taken again after a short pause.
+        """
+        try:
+            self._page.evaluate("t => { window.film.seek(t) }", time)
+        except Exception as error:
+            raise MotionError(f"the film page failed at {time:g} s: {error}") from error
+        for attempt in range(1, CAPTURE_ATTEMPTS + 1):
+            try:
+                answer = self._session.send("Page.captureScreenshot", options | {"clip": self._clip})
+                return base64.b64decode(answer["data"])
+            except Exception as error:
+                if attempt == CAPTURE_ATTEMPTS:
+                    raise MotionError(f"the browser cannot capture {time:g} s of the film: {error}") from error
+                self._page.wait_for_timeout(CAPTURE_PAUSE_MS)
+        raise AssertionError("unreachable")
 
     def shoot(self, time: float) -> bytes:
         return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})

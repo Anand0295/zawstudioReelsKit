@@ -32,6 +32,9 @@ def compose():
 """
 
 
+LATE_FAILURE = """
+window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene'); } };
+"""
 CAPTION_SRT = "1\n00:00:00,200 --> 00:00:01,200\nZażółć\nGĘŚLĄ\n"
 CAPTION_STYLE = """
 body { margin: 0; background: #000; color: #808080; font: 700 180px sans-serif; }
@@ -274,6 +277,13 @@ class MotionFilmTests(LiveTestCase):
         self.assertGreater(bright_2, bright_1 * 1.5)
         self.assertLess(dim_2, dim_1 / 3)
         self.assertEqual((bright_3, dim_3), (0, 0), "a caption stays after its time")
+
+    def test_page_that_breaks_during_the_film_is_explained(self) -> None:
+        self.write("work/projects/motion/film/film.js", LATE_FAILURE)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        self.assertIn("late scene", self.reels("frames", self.project, "--at", "1.5", code=2))
+        output = self.reels("render", self.project, "--quality", "draft", "--workers", "2", code=2)
+        self.assertRegex(output, r"the film page failed at 1[.\d]* s: .*late scene")
 
     def test_broken_page_reports_its_own_error(self) -> None:
         self.write("work/projects/motion/film/film.js", "throw new Error('broken scene');")

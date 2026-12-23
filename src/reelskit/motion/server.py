@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import override
 
+from reelskit.loopback import LoopbackServer
+
 RUNTIME = Path(__file__).parent / "runtime"
 RUNTIME_URL = "/@reelskit/"
 MIME_TYPES = {".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml"}
@@ -30,7 +32,7 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-class _Server(http.server.ThreadingHTTPServer):
+class _Server(LoopbackServer):
     daemon_threads = True
     request_queue_size = 256
 

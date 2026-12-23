@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def section(changelog: str, name: str) -> str | None:
+    """Return the text under one version heading, or None when there is no such heading."""
+    parts = re.split(r"^## \[(.+?)\].*$", changelog, flags=re.MULTILINE)
+    text = dict(zip(parts[1::2], parts[2::2], strict=True)).get(name)
+    return None if text is None else text.strip()
 
 
 def problems(tag: str, root: Path = ROOT) -> list[str]:
@@ -22,22 +30,33 @@ def problems(tag: str, root: Path = ROOT) -> list[str]:
         found.append(f"pyproject.toml has version {project}, the tag needs {version}")
     if f'__version__ = "{version}"' not in module:
         found.append(f"src/reelskit/__init__.py does not have version {version}")
-    if not re.search(rf"^## \[{re.escape(version)}\]", changelog, re.MULTILINE):
-        found.append(f"CHANGELOG.md has no section [{version}]")
+    if not section(changelog, version):
+        found.append(f"CHANGELOG.md has no changes under [{version}]")
+    if section(changelog, "Unreleased"):
+        found.append(f"CHANGELOG.md still has changes under [Unreleased], move them to [{version}]")
     return found
 
 
-def main(arguments: list[str]) -> int:
-    if len(arguments) != 1:
-        print("usage: release_check.py <tag>", file=sys.stderr)
-        return 2
-    found = problems(arguments[0])
+def notes(tag: str, root: Path = ROOT) -> str:
+    changes = section((root / "CHANGELOG.md").read_text(encoding="utf-8"), tag.removeprefix("v"))
+    return f"## What's Changed\n\n{changes}\n\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tag", help="for example v1.2.3")
+    parser.add_argument("--notes", type=Path, help="Markdown file for the release notes")
+    arguments = parser.parse_args()
+    found = problems(arguments.tag)
     for problem in found:
         print(f"::error title=Release::{problem}")
-    if not found:
-        print(f"{arguments[0]} is ready to release")
-    return 1 if found else 0
+    if found:
+        return 1
+    if arguments.notes:
+        arguments.notes.write_text(notes(arguments.tag), encoding="utf-8")
+    print(f"{arguments.tag} is ready to release")
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

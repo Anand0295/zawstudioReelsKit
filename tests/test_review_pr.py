@@ -5,7 +5,25 @@ from support import ROOT, load_script
 
 review_pr = load_script("review_pr")
 
-BODY = "## What changes and why\n\nA new check.\n\n## How it was tested\n\nWith unit tests.\n"
+BODY = """## Type of change
+
+- [x] New feature
+- [ ] Bug fix
+
+## What changed
+
+A new check.
+
+## Verification
+
+With unit tests.
+
+- [x] Documentation is up to date
+
+## Risk and security impact
+
+None, it only reads files.
+"""
 
 
 def request(**changes: Any) -> Any:
@@ -36,10 +54,23 @@ class ReviewTests(unittest.TestCase):
 
     def test_untouched_template_fails(self) -> None:
         template = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
-        self.assertEqual(len(review_pr.body_problems(template)), len(review_pr.REQUIRED_SECTIONS))
+        self.assertEqual(len(review_pr.body_problems(template)), 1 + len(review_pr.TEXT_SECTIONS))
 
     def test_section_with_only_a_comment_is_empty(self) -> None:
         self.assertEqual(failed(body=BODY.replace("A new check.", "<!-- explain -->")), ["Description"])
+
+    def test_every_section_is_needed(self) -> None:
+        for name in (review_pr.TYPE_SECTION, *review_pr.TEXT_SECTIONS):
+            with self.subTest(name=name):
+                problems = review_pr.body_problems(BODY.replace(f"## {name}", "## Other"))
+                self.assertEqual(len(problems), 1)
+                self.assertIn(name, problems[0])
+
+    def test_type_must_be_ticked(self) -> None:
+        self.assertEqual(failed(body=BODY.replace("[x] New", "[ ] New")), ["Description"])
+
+    def test_ticked_boxes_do_not_replace_a_text(self) -> None:
+        self.assertEqual(failed(body=BODY.replace("With unit tests.", "")), ["Description"])
 
     def test_windows_line_endings_are_accepted(self) -> None:
         self.assertEqual(failed(body=BODY.replace("\n", "\r\n")), [])

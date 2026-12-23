@@ -20,7 +20,10 @@ MAX_FILE_BYTES = 1_000_000
 MEDIA_SUFFIXES = frozenset({".avi", ".m4a", ".m4v", ".mkv", ".mov", ".mp3", ".mp4", ".wav", ".webm"})
 SECRET_SUFFIXES = frozenset({".cookies", ".key", ".p12", ".pem", ".pfx"})
 SECRET_NAMES = frozenset({"cookies.txt", "id_ed25519", "id_rsa"})
-REQUIRED_SECTIONS = ("What changes and why", "How it was tested")
+TYPE_SECTION = "Type of change"
+TEXT_SECTIONS = ("What changed", "Verification", "Risk and security impact")
+CHECKBOX = re.compile(r"^\s*[-*] \[[ xX]\].*$", re.MULTILINE)
+TICKED = re.compile(r"^\s*[-*] \[[xX]\]", re.MULTILINE)
 SKIP_CHANGELOG = "skip-changelog"
 AUTHORS = "%an <%ae>%n%cn <%ce>%n%(trailers:key=Co-authored-by,valueonly)"
 BOT = re.compile(r"[\w-]+\[bot\]")
@@ -54,15 +57,18 @@ def title_problems(title: str) -> list[str]:
 
 
 def body_problems(body: str) -> list[str]:
-    """Report template sections that are missing or hold nothing but comments."""
+    """Require a ticked type and, in every other section, text besides comments and checkboxes."""
     text = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).replace("\r\n", "\n")
     parts = re.split(r"^## +(.+?) *$", text, flags=re.MULTILINE)
     sections = dict(zip(parts[1::2], parts[2::2], strict=True))
-    return [
-        f"The section '{name}' in the description is empty."
-        for name in REQUIRED_SECTIONS
-        if not sections.get(name, "").strip()
+    problems = [
+        f"The section '{name}' in the description needs a text."
+        for name in TEXT_SECTIONS
+        if not CHECKBOX.sub("", sections.get(name, "")).strip()
     ]
+    if not TICKED.search(sections.get(TYPE_SECTION, "")):
+        problems.insert(0, f"Tick at least one item in the section '{TYPE_SECTION}'.")
+    return problems
 
 
 def commit_problems(commits: tuple[str, ...]) -> list[str]:

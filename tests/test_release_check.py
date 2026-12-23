@@ -6,13 +6,28 @@ from support import load_script, touch
 
 release_check = load_script("release_check")
 
+CHANGELOG = """# Changelog
+
+## [Unreleased]
+
+## [1.2.0] - 2026-12-22
+
+### Added
+- Captions.
+
+## [1.1.0] - 2026-12-01
+
+### Fixed
+- Margins.
+"""
+
 
 class ReleaseCheckTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         touch(self.root / "pyproject.toml", b'[project]\nversion = "1.2.0"\n')
         touch(self.root / "src/reelskit/__init__.py", b'__version__ = "1.2.0"\n')
-        touch(self.root / "CHANGELOG.md", b"# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-22\n")
+        touch(self.root / "CHANGELOG.md", CHANGELOG.encode())
 
     def test_matching_versions_pass(self) -> None:
         self.assertEqual(release_check.problems("v1.2.0", self.root), [])
@@ -24,6 +39,18 @@ class ReleaseCheckTests(unittest.TestCase):
 
     def test_tag_must_be_a_full_version(self) -> None:
         self.assertIn("does not look like", release_check.problems("v1.2", self.root)[0])
+
+    def test_changes_left_under_unreleased_stop_the_release(self) -> None:
+        changelog = CHANGELOG.replace("## [Unreleased]\n", "## [Unreleased]\n\n### Added\n- Covers.\n")
+        touch(self.root / "CHANGELOG.md", changelog.encode())
+        self.assertIn("[Unreleased]", " ".join(release_check.problems("v1.2.0", self.root)))
+
+    def test_version_without_changes_is_refused(self) -> None:
+        touch(self.root / "CHANGELOG.md", b"## [Unreleased]\n\n## [1.2.0] - 2026-12-22\n")
+        self.assertIn("no changes", " ".join(release_check.problems("v1.2.0", self.root)))
+
+    def test_notes_hold_only_the_changes_of_the_released_version(self) -> None:
+        self.assertEqual(release_check.notes("v1.2.0", self.root), "## What's Changed\n\n### Added\n- Captions.\n\n")
 
 
 if __name__ == "__main__":

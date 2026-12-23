@@ -53,14 +53,14 @@ Nobody commits to `master` directly. Every change goes through a pull request.
 ## Releases
 
 1. Update `version` in `pyproject.toml` and `src/reelskit/__init__.py`, and move the `[Unreleased]` entries in `CHANGELOG.md` under the new version.
-2. Merge the change and push a tag, for example `v0.3.0`.
-3. The `release.yml` workflow tests everything again on every system, then publishes the packages, `zawstudioReelsKit.zip`, checksums and the **What's Changed** list built from merged pull requests:
+2. Merge the change and push a tag, for example `v0.3.0`. The release stops when changes are still under `[Unreleased]`.
+3. The `release.yml` workflow tests everything again on every system, then publishes the packages, `zawstudioReelsKit.zip`, and checksums. The notes start with **What's Changed**, which is the section of this version from `CHANGELOG.md`, and end with **Pull requests**, built from their titles:
 
 ```text
 * Add a margin check for captions by @author in #12
 ```
 
-Pull requests with the `skip-changelog` label are left out.
+Pull requests with the `skip-changelog` label are left out of that second list.
 
 ## Security issues
 

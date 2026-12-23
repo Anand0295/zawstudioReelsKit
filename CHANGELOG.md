@@ -4,9 +4,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Changed
-- The notes of a release list every change with its author and pull request.
-
 ## [0.2.0] - 2026-12-23
 
 The first published version. It includes 0.1.0, which was never released on its own.
@@ -57,7 +54,7 @@ The first published version. It includes 0.1.0, which was never released on its 
 - Installer test that runs the README commands on clean Windows, macOS and Linux machines.
 - Workflows for security checks, contribution rules, labels and an automatic retry when GitHub has no free machine.
 - Pull request descriptions in four sections: type of change, what changed, verification, and risk and security impact.
-- Releases with the packages, `zawstudioReelsKit.zip`, checksums and notes from this file. They stop when the tag, package version and changelog do not agree.
+- Releases with the packages, `zawstudioReelsKit.zip`, checksums and notes that list every change with its author and pull request. They stop when the tag, package version and changelog do not agree.
 - Issue templates, architecture documentation in `docs/architecture/` and a project page in `site/`.
 - The package ships type information (`py.typed`).
 

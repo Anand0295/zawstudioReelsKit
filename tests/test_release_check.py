@@ -49,9 +49,6 @@ class ReleaseCheckTests(unittest.TestCase):
         touch(self.root / "CHANGELOG.md", b"## [Unreleased]\n\n## [1.2.0] - 2026-12-22\n")
         self.assertIn("no changes", " ".join(release_check.problems("v1.2.0", self.root)))
 
-    def test_notes_hold_only_the_changes_of_the_released_version(self) -> None:
-        self.assertEqual(release_check.notes("v1.2.0", self.root), "## What's Changed\n\n### Added\n- Captions.\n\n")
-
 
 if __name__ == "__main__":
     unittest.main()

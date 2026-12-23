@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 import tomllib
@@ -37,26 +36,17 @@ def problems(tag: str, root: Path = ROOT) -> list[str]:
     return found
 
 
-def notes(tag: str, root: Path = ROOT) -> str:
-    changes = section((root / "CHANGELOG.md").read_text(encoding="utf-8"), tag.removeprefix("v"))
-    return f"## What's Changed\n\n{changes}\n\n"
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag", help="for example v1.2.3")
-    parser.add_argument("--notes", type=Path, help="Markdown file for the release notes")
-    arguments = parser.parse_args()
-    found = problems(arguments.tag)
+def main(arguments: list[str]) -> int:
+    if len(arguments) != 1:
+        print("usage: release_check.py <tag>", file=sys.stderr)
+        return 2
+    found = problems(arguments[0])
     for problem in found:
         print(f"::error title=Release::{problem}")
-    if found:
-        return 1
-    if arguments.notes:
-        arguments.notes.write_text(notes(arguments.tag), encoding="utf-8")
-    print(f"{arguments.tag} is ready to release")
-    return 0
+    if not found:
+        print(f"{arguments[0]} is ready to release")
+    return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

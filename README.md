@@ -141,7 +141,7 @@ Ideas, bug reports and pull requests are welcome.
 
 1. Fork the repository and create a branch.
 2. Make your change and run `reels ci`.
-3. Open a pull request. Its title becomes your line in **What's Changed**, so write one clear sentence.
+3. Open a pull request. Every commit becomes your line in **What's Changed**, so write one clear sentence in each.
 
 The full guide is in [CONTRIBUTING.md](CONTRIBUTING.md). The code is available under the [MIT license](LICENSE). The ZAWStudio name and logo are not part of that license.
 

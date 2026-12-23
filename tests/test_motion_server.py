@@ -1,6 +1,8 @@
+import socket
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.request import urlopen
 
 from reelskit.motion.server import serve
@@ -16,6 +18,11 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(page.read(), b"film")
         with urlopen(f"{base}/@reelskit/motion.js") as script:
             self.assertEqual(script.headers["Content-Type"], "text/javascript")
+
+    def test_server_starts_without_asking_dns_for_its_name(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.object(socket, "getfqdn", side_effect=AssertionError("the server asked DNS")), serve(root) as base:
+            self.assertTrue(base.startswith("http://127.0.0.1:"))
 
 
 if __name__ == "__main__":

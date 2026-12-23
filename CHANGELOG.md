@@ -4,9 +4,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Changed
-- The notes of a release list every change with its author and pull request.
-
 ## [0.2.0] - 2026-12-23
 
 The first published version. It includes 0.1.0, which was never released on its own.
@@ -57,7 +54,7 @@ The first published version. It includes 0.1.0, which was never released on its 
 - Installer test that runs the README commands on clean Windows, macOS and Linux machines.
 - Workflows for security checks, contribution rules, labels and an automatic retry when GitHub has no free machine.
 - Pull request descriptions in four sections: type of change, what changed, verification, and risk and security impact.
-- Releases with the packages, `zawstudioReelsKit.zip`, checksums and notes from this file. They stop when the tag, package version and changelog do not agree.
+- Releases with the packages, `zawstudioReelsKit.zip`, checksums and notes that list every change with its author and pull request. They stop when the tag, package version and changelog do not agree.
 - Issue templates, architecture documentation in `docs/architecture/` and a project page in `site/`.
 - The package ships type information (`py.typed`).
 
@@ -77,6 +74,7 @@ The first published version. It includes 0.1.0, which was never released on its 
 - `hatchling` builds the package, so `*.egg-info` no longer appears in the root folder.
 
 ### Fixed
+- Commands that draw an animated film start at once on macOS. Before, each one could wait about 35 seconds for a DNS answer.
 - An animated film no longer stops when Chrome refuses one screenshot, and a page that fails during the film gives a readable message.
 - Animated films are drawn at the chosen size. Before, 4K was enlarged from a 1080p picture, so text looked soft.
 - `reels frames --at` refuses a moment outside the film instead of saving an empty frame.

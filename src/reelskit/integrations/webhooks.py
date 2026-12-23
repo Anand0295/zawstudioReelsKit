@@ -7,8 +7,9 @@ import socket
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from socketserver import TCPServer
 from typing import Any, override
+
+from reelskit.loopback import LoopbackServer
 
 SIGNATURE_HEADER = "X-Reels-Signature"
 TOLERANCE_S = 300
@@ -94,15 +95,6 @@ class WebhookHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
-
-
-class LoopbackServer(ThreadingHTTPServer):
-    """HTTP server that starts at once. The standard one first asks DNS for the name of its own address."""
-
-    @override
-    def server_bind(self) -> None:
-        TCPServer.server_bind(self)
-        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
 
 
 class LoopbackServerV6(LoopbackServer):

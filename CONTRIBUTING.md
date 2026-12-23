@@ -38,7 +38,7 @@ The tests do not need `ffmpeg`. Type checks and sound tests need the `motion` ex
 1. Name the branch after the change, for example `feat/skill-hook-writer`.
 2. Write the title as one clear sentence, for example `Add a margin check for captions`. The release notes use it as is.
 3. Fill in the pull request template.
-4. Make sure CI passes. The **Contribution rules** check explains what is missing in the title, description, commits, files or changelog.
+4. Make sure CI passes. The **Contribution rules** check explains what is missing in the title, description, commits, authors, files or changelog. Bots cannot be authors or co-authors, except for Dependabot.
 5. Keep one change per commit and start the message with its type, for example `feat: add a margin check for captions`:
 
 | Type | Use it for |

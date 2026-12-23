@@ -15,6 +15,7 @@ def request(**changes: Any) -> Any:
         "labels": frozenset(),
         "from_bot": False,
         "commits": ("feat: add a margin check",),
+        "authors": ("someone", "Someone <1+someone@users.noreply.github.com>"),
         "files": {"src/reelskit/ci.py": 100, "CHANGELOG.md": 100},
     }
     return review_pr.PullRequest(**(data | changes))
@@ -59,6 +60,14 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(failed(files=code), ["Changelog"])
         self.assertEqual(failed(files=code, labels=frozenset({"skip-changelog"})), [])
         self.assertEqual(failed(files={"README.md": 10}), [])
+
+    def test_bots_are_not_credited(self) -> None:
+        trailer = "Helper <1+helper-app[bot]@users.noreply.github.com>"
+        for authors in (("helper-app[bot]",), ("someone", trailer)):
+            with self.subTest(authors=authors):
+                self.assertEqual(failed(authors=authors), ["Authors"])
+                self.assertEqual(failed(authors=authors, from_bot=True), ["Authors"])
+        self.assertEqual(failed(authors=("dependabot[bot]",), from_bot=True), [])
 
     def test_bots_only_follow_the_file_rule(self) -> None:
         self.assertEqual(failed(from_bot=True, title="bump", body="", commits=("Bump x",)), [])

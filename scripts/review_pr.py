@@ -22,6 +22,9 @@ SECRET_SUFFIXES = frozenset({".cookies", ".key", ".p12", ".pem", ".pfx"})
 SECRET_NAMES = frozenset({"cookies.txt", "id_ed25519", "id_rsa"})
 REQUIRED_SECTIONS = ("What changes and why", "How it was tested")
 SKIP_CHANGELOG = "skip-changelog"
+AUTHORS = "%an <%ae>%n%cn <%ce>%n%(trailers:key=Co-authored-by,valueonly)"
+BOT = re.compile(r"[\w-]+\[bot\]")
+ALLOWED_BOTS = frozenset({"dependabot[bot]"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +34,7 @@ class PullRequest:
     labels: frozenset[str]
     from_bot: bool
     commits: tuple[str, ...]
+    authors: tuple[str, ...]
     files: dict[str, int]
 
 
@@ -69,6 +73,14 @@ def commit_problems(commits: tuple[str, ...]) -> list[str]:
     ]
 
 
+def author_problems(authors: tuple[str, ...]) -> list[str]:
+    """Refuse bots as authors, committers or co-authors, except for dependency updates."""
+    bots = {name for line in authors for name in BOT.findall(line)} - ALLOWED_BOTS
+    return [
+        f"{name} is credited as an author. Commit and open the request from your own account." for name in sorted(bots)
+    ]
+
+
 def _is_secret(path: Path) -> bool:
     name = path.name.lower()
     is_environment = name.startswith(".env") and name != ".env.example"
@@ -98,8 +110,8 @@ def changelog_problems(files: dict[str, int], labels: frozenset[str]) -> list[st
 
 
 def review(request: PullRequest) -> dict[str, list[str]]:
-    """Return the problems of every rule. Bots only have to follow the rule about files."""
-    results = {"Files": file_problems(request.files)}
+    """Return the problems of every rule. Bots only have to follow the rules about authors and files."""
+    results = {"Authors": author_problems(request.authors), "Files": file_problems(request.files)}
     if request.from_bot:
         return results
     return {
@@ -130,12 +142,14 @@ def load(event: dict[str, Any]) -> PullRequest:
     data = event["pull_request"]
     base, head = data["base"]["sha"], data["head"]["sha"]
     names = _git("diff", "-z", "--name-only", "--diff-filter=d", f"{base}...{head}").split("\0")[:-1]
+    authors = _git("log", f"--format={AUTHORS}", f"{base}..{head}").splitlines()
     return PullRequest(
         title=data["title"],
         body=data["body"] or "",
         labels=frozenset(label["name"] for label in data["labels"]),
         from_bot=data["user"]["type"] == "Bot",
         commits=tuple(_git("log", "--no-merges", "--format=%s", f"{base}..{head}").splitlines()),
+        authors=(data["user"]["login"], *authors),
         files={name: int(_git("cat-file", "-s", f"{head}:{name}")) for name in names},
     )
 

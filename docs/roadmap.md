@@ -9,7 +9,7 @@ This is a proposal. The order may change after the first community feedback.
 - [x] LUFS measurement with ffmpeg.
 - [x] Issue and pull request templates, CI.
 
-## 0.2.0 (done in the repository, waiting for review)
+## 0.2.0 (done)
 
 - [x] Python 3.14 as the required version.
 - [x] Skills in `.agents/skills`.
@@ -18,9 +18,6 @@ This is a proposal. The order may change after the first community feedback.
 - [x] Tokens (`REELS_<NAME>_TOKEN`), JSONL events and HMAC webhooks.
 - [x] Assets: SHA-256 manifest, licenses, verification.
 - [x] Documentation in `docs/architecture/` and the page in `site/`.
-
-## 0.3.0 (proposal)
-
 - [x] `motion` engine: HTML, SVG and WebGL animation, motion blur, up to 60 fps.
 - [x] Music and effect synthesis with mastering (`reelskit.sound`).
 - [x] Review sheet of frames (`reels frames`).

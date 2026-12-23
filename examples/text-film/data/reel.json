@@ -1,0 +1,21 @@
+{
+  "slug": "text-film",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 10,
+  "loudness_lufs": -14,
+  "elements": [
+    { "name": "text", "x": 130, "width": 820, "y": 600, "height": 460 }
+  ],
+  "lines": [
+    "Three checks before you post",
+    "Is the first second clear?",
+    "Can you read it with no sound?",
+    "Does it end with one next step?",
+    "Then post it"
+  ]
+}

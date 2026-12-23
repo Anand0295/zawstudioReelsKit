@@ -7,7 +7,7 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.project import workspace
-from reelskit.project.config import check_project
+from reelskit.project.config import check_project, warnings
 from reelskit.project.scaffold import scaffold
 
 
@@ -22,7 +22,10 @@ def _init(args: argparse.Namespace) -> int:
 
 
 def _check(args: argparse.Namespace) -> int:
-    return console.report(check_project(args.project_dir), "configuration and margins are valid")
+    problems = check_project(args.project_dir)
+    for note in [] if problems else warnings(args.project_dir):
+        console.warning(note)
+    return console.report(problems, "configuration and margins are valid")
 
 
 def register(commands: Commands) -> None:

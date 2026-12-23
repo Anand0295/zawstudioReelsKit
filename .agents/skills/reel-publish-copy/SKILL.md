@@ -20,7 +20,8 @@ description: >-
 1. Caption of 1 to 3 sentences, with a first line that grabs attention.
 2. 3 to 5 hashtags related to the topic, without unrelated popular tags.
 3. Alternative text for blind and low-vision people.
-4. Cover idea: a frame from the film with a short text in the safe area.
+4. Cover: `reels cover work/projects/<slug> --at <second> --grid` saves a frame from the film and its 3:4 crop from the
+   profile grid. Choose a moment with a short text that stays readable in both.
 
 ## Approval
 

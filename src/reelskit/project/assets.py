@@ -61,6 +61,16 @@ def load_manifest(root: Path) -> list[AssetRecord]:
     return [AssetRecord.from_dict(item) for item in data.get("assets", [])]
 
 
+def has_license(root: Path, file: Path) -> bool:
+    """Look the file up in the nearest manifest above it, but never outside the repository root."""
+    root, file = root.resolve(), (root / file).resolve()
+    for folder in file.parents:
+        if folder.is_relative_to(root) and (folder / MANIFEST_NAME).is_file():
+            path = file.relative_to(folder).as_posix()
+            return any(record.path == path and record.license.strip() for record in load_manifest(folder))
+    return False
+
+
 def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     payload = {"version": 1, "assets": [asdict(record) | {"tags": list(record.tags)} for record in records]}
     (root / MANIFEST_NAME).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

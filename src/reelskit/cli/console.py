@@ -16,6 +16,10 @@ def failure(message: str) -> None:
     print(status(False, message), file=sys.stderr)
 
 
+def warning(message: str) -> None:
+    print(f"[WARN] {message}", file=sys.stderr)
+
+
 def table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     widths = [max(map(len, column)) for column in zip(headers, *rows, strict=True)]
     lines = [headers, ["-" * width for width in widths], *rows]

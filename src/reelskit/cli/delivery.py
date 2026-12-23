@@ -32,14 +32,20 @@ def _profiles(_: argparse.Namespace) -> int:
     sizes = [(item.name, f"{item.width} x {item.height}", f"{item.peak_mbps} Mbps") for item in SIZES.values()]
     qualities = [(item.name, str(item.crf), item.purpose) for item in QUALITIES.values()]
     platforms = [
-        (item.name, _limit(item.max_width, "px"), _limit(item.max_mbps, "Mbps"), _limit(item.max_megabytes, "MB"))
+        (
+            item.name,
+            _limit(item.max_width, "px"),
+            _limit(item.max_mbps, "Mbps"),
+            _limit(item.max_megabytes, "MB"),
+            f"{item.zones.top} / {item.zones.bottom} px",
+        )
         for item in PLATFORMS.values()
     ]
     tables = (
         console.table(("Content", "fps", "Why"), content),
         console.table(("Size", "Pixels", "Peak bitrate"), sizes),
         console.table(("Quality", "CRF", "Use it for"), qualities),
-        console.table(("Platform", "Max width", "Max bitrate", "Max file"), platforms),
+        console.table(("Platform", "Max width", "Max bitrate", "Max file", "Covered top / bottom"), platforms),
     )
     print("\n\n".join(tables))
     return 0

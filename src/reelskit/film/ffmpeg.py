@@ -7,6 +7,8 @@ from pathlib import Path
 
 from reelskit.delivery.encoding import video_arguments
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
+from reelskit.delivery.timing import Span
+from reelskit.film.soundtrack import Track, prepare, tone
 from reelskit.film.spec import FilmSpec
 
 LINE_SPACING = 1.2
@@ -54,48 +56,53 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
     return layers
 
 
-def _soundtrack(spec: FilmSpec) -> list[str]:
-    return [
-        f"sine=frequency=110:duration={spec.duration_s:g}[s1]",
-        f"sine=frequency=165:duration={spec.duration_s:g}[s2]",
-        "[s1][s2]amix=inputs=2:normalize=0,volume=0.3,afade=t=in:d=1,"
-        f"afade=t=out:st={max(spec.duration_s - 1, 0):g}:d=1,"
-        f"loudnorm=I={spec.audio_lufs:g}:TP=-1.5:LRA=11[aout]",
-    ]
-
-
-def build_filter_graph(spec: FilmSpec) -> str:
+def _picture(spec: FilmSpec, pixels: str) -> list[str]:
     width, height = spec.size
     canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g}[v0]"
     layers = _scene_layers(spec)
     chain = [f"[v{index}]{layer}[v{index + 1}]" for index, layer in enumerate(layers)]
-    output = f"[v{len(layers)}]format=yuv420p[vout]"
-    return ";".join([canvas, *_logo_sources(spec), *chain, output, *_soundtrack(spec)])
+    return [canvas, *_logo_sources(spec), *chain, f"[v{len(layers)}]format={pixels}[vout]"]
 
 
-def build_command(
-    spec: FilmSpec, out: Path, size: Size = SIZES["1080p"], quality: Quality = QUALITIES["standard"]
-) -> list[str]:
-    spec = spec.scaled(size.scale)
+def build_filter_graph(spec: FilmSpec, track: Track | None = None) -> str:
+    if track is None:
+        sound = tone(spec.duration_s, spec.audio_lufs)
+    else:
+        sound = [f"[{0 if spec.logo is None else 1}:a:0]{track.filters}[aout]"]
+    return ";".join([*_picture(spec, "yuv420p"), *sound])
+
+
+def _start_command(spec: FilmSpec) -> list[str]:
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     if spec.logo is not None:
         command += ["-framerate", str(spec.fps), "-loop", "1", "-i", LOGO_FILE]
-    command += ["-filter_complex", build_filter_graph(spec), "-map", "[vout]", "-map", "[aout]"]
-    command += video_arguments(spec.fps, size, quality)
-    command += [
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
-        "-t",
-        f"{spec.duration_s:g}",
-        "-movflags",
-        "+faststart",
-        str(out),
-    ]
     return command
+
+
+def build_command(
+    spec: FilmSpec,
+    out: Path,
+    size: Size = SIZES["1080p"],
+    quality: Quality = QUALITIES["standard"],
+    span: Span | None = None,
+    track: Track | None = None,
+) -> list[str]:
+    """Build the render command. A span is cut after the filters, so its sound is as loud as in the whole film."""
+    spec = spec.scaled(size.scale)
+    command = _start_command(spec)
+    if track is not None:
+        command += ["-i", str(track.file)]
+    command += ["-filter_complex", build_filter_graph(spec, track), "-map", "[vout]", "-map", "[aout]"]
+    command += video_arguments(spec.fps, size, quality)
+    command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
+    return [*command, "-movflags", "+faststart", str(out)]
+
+
+def build_still_command(spec: FilmSpec, frame: Span, out: Path, size: Size) -> list[str]:
+    spec = spec.scaled(size.scale)
+    command = [*_start_command(spec), "-filter_complex", ";".join(_picture(spec, "rgb24")), "-map", "[vout]"]
+    return [*command, "-ss", f"{frame.start:.6f}", "-frames:v", "1", "-update", "1", str(out)]
 
 
 def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
@@ -109,16 +116,25 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
 
 
-def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path:
+def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
+    track = prepare(spec.audio, root, spec.duration_s, spec.audio_lufs) if spec.audio else None
+    return _run(spec, root, build_command(spec, out.resolve(), size, quality, span, track), out.resolve())
+
+
+def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+    """Save one frame of the film as PNG, without video compression."""
+    return _run(spec, root, build_still_command(spec, frame, out.resolve(), size), out.resolve())
+
+
+def _run(spec: FilmSpec, root: Path, command: list[str], out: Path) -> Path:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
-    out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary:
         folder = Path(temporary)
         _collect_inputs(spec, root, folder)
         result = subprocess.run(
-            build_command(spec, out, size, quality),
+            command,
             cwd=folder,
             capture_output=True,
             text=True,

@@ -13,13 +13,17 @@ from pathlib import Path
 from typing import BinaryIO, cast
 
 from reelskit.delivery.encoding import video_arguments
-from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
+from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
+from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
+from reelskit.standards import SAFE_MARGIN
 
+PACKAGES = ("numpy", "scipy", "playwright")
 CHUNK_FRAMES = 24
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
+ZONE_COLOR = "color=red@0.35:t=fill"
 
 
 def _run(command: list[str], data: bytes | None = None) -> None:
@@ -29,7 +33,7 @@ def _run(command: list[str], data: bytes | None = None) -> None:
 
 
 def _require_tools() -> None:
-    missing = [name for name in ("numpy", "scipy", "playwright") if importlib.util.find_spec(name) is None]
+    missing = [name for name in PACKAGES if importlib.util.find_spec(name) is None]
     if missing:
         raise MotionError(f"missing packages: {', '.join(missing)}. Run: pip install -e .[motion]")
     if shutil.which("ffmpeg") is None:
@@ -43,24 +47,24 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path)
     command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
     command += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format=yuv444p", "-fps_mode", "passthrough"]
     command += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    pipe = cast(BinaryIO, process.stdin)
-    with contextlib.suppress(BrokenPipeError):
-        for frame in frames:
-            pipe.write(b"".join(camera.expose(spec.sample_times(frame))))
-    _, errors = process.communicate()
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        pipe = cast(BinaryIO, process.stdin)
+        with contextlib.suppress(BrokenPipeError):
+            for frame in frames:
+                pipe.write(b"".join(camera.expose(spec.sample_times(frame))))
+        _, errors = process.communicate()
     if process.returncode != 0:
         raise MotionError(errors.decode("utf-8", "replace")[-1500:])
 
 
-def _capture(spec: MotionSpec, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
-    """Render all frames with several browsers that pull small chunks from a shared queue."""
+def _capture(spec: MotionSpec, frames: range, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
+    """Render the frames with several browsers that pull small chunks from a shared queue."""
     from playwright.sync_api import sync_playwright
 
-    starts = range(0, spec.frames, CHUNK_FRAMES)
-    targets = [folder / f"{start:06d}.mp4" for start in starts]
-    jobs: queue.SimpleQueue[tuple[int, Path]] = queue.SimpleQueue()
-    for job in zip(starts, targets, strict=True):
+    chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
+    targets = [folder / f"{chunk.start:06d}.mp4" for chunk in chunks]
+    jobs: queue.SimpleQueue[tuple[range, Path]] = queue.SimpleQueue()
+    for job in zip(chunks, targets, strict=True):
         jobs.put(job)
     failures: list[Exception] = []
 
@@ -70,8 +74,8 @@ def _capture(spec: MotionSpec, root: Path, folder: Path, workers: int, scale: fl
                 camera = Camera(playwright, url, spec, scale)
                 with contextlib.suppress(queue.Empty):
                     while not failures:
-                        start, target = jobs.get_nowait()
-                        _encode_chunk(camera, range(start, min(start + CHUNK_FRAMES, spec.frames)), spec, target)
+                        chunk, target = jobs.get_nowait()
+                        _encode_chunk(camera, chunk, spec, target)
                 camera.close()
         except Exception as error:
             failures.append(error)
@@ -103,29 +107,58 @@ def render(
     size: Size = SIZES["1080p"],
     quality: Quality = QUALITIES["standard"],
     workers: int = 6,
+    span: Span | None = None,
 ) -> Path:
-    """Render the animated film with its soundtrack to a social-ready MP4."""
+    """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
+    span = span or Span(0, spec.frames, spec.fps)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="reels-") as temporary:
         folder = Path(temporary)
         audio = _compose_score(spec, root, folder / "score.wav")
-        segments = _capture(spec, root, folder, workers, size.scale)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale)
         listing = folder / "segments.txt"
         listing.write_text("".join(f"file '{segment.as_posix()}'\n" for segment in segments), encoding="utf-8")
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(listing)]
         if audio is not None:
-            command += ["-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
+            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
         picture = f"scale={size.width}:{size.height}:out_color_matrix=bt709:out_range=tv,format=yuv420p"
         command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
         command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
-        command += ["-t", str(spec.duration), "-movflags", "+faststart", str(out)]
+        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(out)]
         _run(command)
     return out
 
 
-def contact_sheet(spec: MotionSpec, root: Path, times: list[float], out: Path, columns: int = 6) -> Path:
-    """Capture chosen moments without motion blur and tile them into one review image."""
+def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) -> Path:
+    """Save one moment of the film as PNG at the output size, without motion blur."""
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    with serve(root) as base, sync_playwright() as playwright:
+        camera = Camera(playwright, f"{base}/{spec.page}", spec, size.scale)
+        picture = camera.photograph(second)
+        camera.close()
+    out.write_bytes(picture)
+    return out
+
+
+def _zone_filter(zones: Zones) -> str:
+    """Shade the zones that an app covers and the side margins."""
+    side = f"y={zones.top}:w={SAFE_MARGIN}:h=ih-{zones.top + zones.bottom}"
+    boxes = (
+        f"x=0:y=0:w=iw:h={zones.top}",
+        f"x=0:y=ih-{zones.bottom}:w=iw:h={zones.bottom}",
+        f"x=0:{side}",
+        f"x=iw-{SAFE_MARGIN}:{side}",
+    )
+    return "format=yuv444p," + "".join(f"drawbox={box}:{ZONE_COLOR}," for box in boxes)
+
+
+def contact_sheet(
+    spec: MotionSpec, root: Path, times: list[float], out: Path, zones: Zones | None = None, columns: int = 6
+) -> Path:
+    """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded."""
     _require_tools()
     from playwright.sync_api import sync_playwright
 
@@ -134,7 +167,8 @@ def contact_sheet(spec: MotionSpec, root: Path, times: list[float], out: Path, c
         camera = Camera(playwright, f"{base}/{spec.page}", spec)
         shots = [camera.shoot(time) for time in times]
         camera.close()
-    tiles = f"scale=360:-2,tile={columns}x{math.ceil(len(times) / columns)}:padding=8"
+    shade = _zone_filter(zones) if zones else ""
+    tiles = f"{shade}scale=360:-2,tile={columns}x{math.ceil(len(times) / columns)}:padding=8"
     command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1", str(out)]
     _run(command, b"".join(shots))
     return out

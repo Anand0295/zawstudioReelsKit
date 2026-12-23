@@ -56,14 +56,23 @@ class Quality:
 
 
 @dataclass(frozen=True, slots=True)
+class Zones:
+    """Pixels at the top and bottom of a 1080 x 1920 frame that a platform covers with its own interface."""
+
+    top: int
+    bottom: int
+
+
+@dataclass(frozen=True, slots=True)
 class Platform:
-    """Upload limits published by a platform. ``None`` means that its documentation names no limit."""
+    """Upload limits and covered zones of a platform. ``None`` means that its documentation names no limit."""
 
     name: str
     max_width: int | None
     max_mbps: int | None
     max_megabytes: int | None
     prefers_4k: bool
+    zones: Zones
     note: str
 
     def conflicts(self, size: Size) -> list[str]:
@@ -109,10 +118,18 @@ QUALITIES = {
 PLATFORMS = {
     item.name: item
     for item in (
-        Platform("all", 1920, 25, 300, False, "Instagram rejects files wider than 1920 px"),
-        Platform("instagram", 1920, 25, 300, False, "Instagram rejects files wider than 1920 px"),
-        Platform("tiktok", 4096, None, 4000, False, "the TikTok upload rules accept 4K but do not mention 4K playback"),
-        Platform("youtube", None, None, None, True, "YouTube recommends bitrates for 4K uploads"),
+        Platform("all", 1920, 25, 300, False, Zones(288, 672), "Instagram rejects files wider than 1920 px"),
+        Platform("instagram", 1920, 25, 300, False, Zones(269, 672), "Instagram rejects files wider than 1920 px"),
+        Platform(
+            "tiktok",
+            4096,
+            None,
+            4000,
+            False,
+            Zones(240, 660),
+            "the TikTok upload rules accept 4K but do not mention 4K playback",
+        ),
+        Platform("youtube", None, None, None, True, Zones(288, 672), "YouTube recommends bitrates for 4K uploads"),
     )
 }
 

@@ -44,6 +44,7 @@ flowchart TB
 src/reelskit/
   standards.py     production rules shared by all modules
   ci.py            CI Runner checks
+  doctor.py        checks of the programs a render needs
   cli/             the reels command, one module per command group
   project/         scaffold, configuration, margins, workspace, assets
   delivery/        fps, size and quality: profiles, footage analysis, advice, encoder settings
@@ -61,6 +62,7 @@ Specs do not know how they are rendered, and engines do not know about the comma
 ```text
 .agents/skills/  agent skills
 docs/            documentation
+examples/        two finished films, one for each main engine
 site/            project page
 src/             the package
 templates/       sample project with a working animation

@@ -16,6 +16,7 @@
   <a href="https://github.com/zawstudiodev/zawstudioReelsKit/releases/latest"><b>Download</b></a> ·
   <a href="#what-works">What works</a> ·
   <a href="#install">Install</a> ·
+  <a href="#examples">Examples</a> ·
   <a href="#commands">Commands</a> ·
   <a href="#contributing">Contributing</a>
 </p>
@@ -26,14 +27,12 @@
 - Simple text films with fades and a soundtrack
 - 24 to 60 fps in 720p, 1080p and 4K, with a recommendation for your content
 - Original music and sound effects, mastered to −14 LUFS
-- Safe margin and loudness checks
+- Your own music or voice, and captions imported from SRT
+- Checks of loudness, caption timing, margins and the places that apps cover
+- Previews of one part of a film and sharp cover images
+- Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
 - 15 [agent skills](docs/skills.md) for Codex and Claude Code
 - Signed webhooks and a local event log
-
-**Planned**
-
-- HyperFrames render engine
-- Automatic check of caption timing
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
 
@@ -53,6 +52,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\activate
 python -m pip install -e ".[motion]"
 playwright install chromium
+reels doctor
 ```
 
 ### macOS
@@ -67,6 +67,7 @@ python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[motion]"
 playwright install chromium
+reels doctor
 ```
 
 ### Linux
@@ -81,11 +82,12 @@ python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[motion]"
 playwright install --with-deps chromium
+reels doctor
 ```
 
 ### Check that it works
 
-This renders the sample animation to `work/sample.mp4`:
+`reels doctor` names every missing part with the command that installs it. It should end with `ready engines: ffmpeg, motion`. This renders the sample animation to `work/sample.mp4`:
 
 ```sh
 reels render templates/project --quality draft --out work/sample.mp4
@@ -93,16 +95,28 @@ reels render templates/project --quality draft --out work/sample.mp4
 
 In every new terminal, run the `activate` line again before you use `reels`.
 
+## Examples
+
+Two finished films show how scenes, sound and settings work together: a text film and an animated film with its own music. Both render with one command and are free to reuse. See [examples](examples/README.md).
+
+```sh
+reels render examples/animated-film
+```
+
 ## Commands
 
 | Command | What it does |
 |---|---|
+| `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project in `work/projects/` |
-| `reels check <project>` | checks the settings and safe margins |
+| `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
+| `reels captions <project> file.srt` | imports captions and checks their timing |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels render <project>` | renders the film to MP4 |
+| `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
+| `reels cover <project> --at 2.5` | saves one sharp frame as a cover image |
 | `reels loudness <file>` | measures the loudness of a finished film |
 | `reels skills list` | lists the agent skills |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |

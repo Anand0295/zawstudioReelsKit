@@ -72,7 +72,30 @@ Legend: ✓ mentioned in the source, — not mentioned in the source, which does
 - Treat a render engine such as HyperFrames or Remotion as an optional dependency.
 - Add **simple rule validation** (margins, LUFS, format), because it is easy to test.
 - Do not include modules that download other people's material without clear information about rights.
-- Show sample projects in `examples/` when the first reels are ready.
+- Show finished sample projects, which are now in `examples/`.
+
+## 5. Cover in the profile grid
+
+Checked on 2026-12-22. No official page with the crop was found, so `reels cover --grid` follows what independent guides agree on.
+
+- Instagram shows 3:4 previews in the profile grid, which keeps the middle 1080 × 1440 px of a 1080 × 1920 cover:
+  [Buffer](https://buffer.com/resources/instagram-grid).
+- TikTok uses a similar 3:4 crop according to third-party guides only.
+- Keep the title of a cover away from the top and bottom 240 px, and check the result in the app before publishing.
+
+## 6. Zones covered by the apps
+
+Checked on 2026-12-22. All sources describe **ads**. No platform publishes numbers for organic posts, so treat the zones as careful estimates
+and check the finished film in the app.
+
+| Platform | Source says | On 1080 × 1920 |
+|---|---|---|
+| Instagram | leave 14% at the top, 35% at the bottom and 6% on each side free: [Reels ads guide](https://www.facebook.com/business/ads-guide/update/video/instagram-reels?locale=en_US) | 269 and 672 px |
+| YouTube | safe zone picture for vertical ads: [Shorts ads](https://support.google.com/google-ads/answer/13547298?hl=en), [overlay](https://services.google.com/fh/files/misc/youtubesafezoneoverlay_vertical_final.png) | 288 and 672 px |
+| TikTok | a template to download, without numbers in the text: [ad specifications](https://ads.tiktok.com/help/article/video-ads-specifications?lang=en) | 240 and 660 px, measured on the template |
+
+- An ad with a disclaimer or an extra link needs more space: about 40% at the bottom on Instagram and from 812 to 1015 px on TikTok.
+- The side margin of 130 px stays larger than the 6% that Instagram asks for.
 
 ## To verify before a decision
 

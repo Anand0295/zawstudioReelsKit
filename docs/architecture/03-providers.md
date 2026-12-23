@@ -9,13 +9,21 @@ A provider turns a `FilmSpec` into an MP4. The interface is `RenderProvider` in 
 ```python
 class RenderProvider(Protocol):
     name: str
+    setup: str
 
     def available(self) -> bool: ...
 
-    def render(self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality) -> Path: ...
+    def render(
+        self, spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None
+    ) -> Path: ...
+
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path: ...
 ```
 
-Both engines take their encoder settings from `delivery/encoding.py`: H.264 High, `yuv420p`, CRF and preset from the quality,
+`setup` tells the user how to install a missing program. `span` is a range of whole frames for `reels render --from --to`. The sound is cut at the same frames as the picture,
+and its loudness is set for the whole film first, so a quiet part stays quiet in the preview. `still` saves one frame as PNG for `reels cover`, before any video compression.
+
+All engines take their encoder settings from `delivery/encoding.py`: H.264 High, `yuv420p`, CRF and preset from the quality,
 a bitrate cap from the size, a keyframe every two seconds with closed GOPs, 48 kHz audio and `+faststart`.
 See [13-render-settings.md](13-render-settings.md).
 
@@ -24,7 +32,7 @@ See [13-render-settings.md](13-render-settings.md).
 - Background: the `color` filter.
 - Text: `drawtext` with `textfile`, one filter per line. `alpha=clip((t-S)/F\,0\,1)` fades it in and `enable=between(t\,S\,E)` limits its time.
 - Boxes and logo: `drawbox` and `overlay` with the time limits of their scene.
-- Sound: two sine waves at 110 and 165 Hz with fades, and `loudnorm` to `audio_lufs`.
+- Sound: your own track from `audio`, measured first and then brought to `audio_lufs`. Without it, two sine waves at 110 and 165 Hz.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
 
@@ -51,17 +59,29 @@ flowchart LR
 - The file server binds to `127.0.0.1` and runs only during a render.
 - It needs `ffmpeg`, `numpy`, `scipy`, `playwright` and Chromium.
 
-## `hyperframes` (planned)
+## `hyperframes` (optional, tested)
 
-An HTML and GSAP renderer used by `szyman-reel-studio`, which pins version 0.10.46. Before writing the provider:
+Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:
 
-1. Check the current version and license in the official repository.
-2. Find out whether it needs Node.js and a browser on the computer.
-3. Add a smoke test with a short film.
+```json
+{ "duration_s": 12, "composition": "work/projects/my-film/film/index.html" }
+```
+
+- **Setup:** Node.js 22.19 or newer, then `npm install -g hyperframes@0.10.63`. The kit never installs it for you, and the other engines work without it.
+  HyperFrames keeps its own copy of Chrome and downloads it when it is missing. `reels doctor` shows whether the engine is ready.
+- **License:** [Apache 2.0](https://github.com/heygen-com/hyperframes/blob/main/LICENSE), which allows this use. Checked on 2026-12-22 for version 0.10.63.
+- **Layout:** the root element is 1080 × 1920. HyperFrames draws 4K itself; 720p is scaled down.
+- **Encoding:** HyperFrames writes a nearly lossless file, and the kit encodes it with the settings of every other engine.
+- **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
+- **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
+- `scenes`, `logo` and `audio` are not used with a composition.
+- Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
+
+The live tests render a short film with it on every system in CI. On your computer they are skipped when HyperFrames is not installed.
 
 ## Adding a provider
 
-1. Write a class in `src/reelskit/film/<name>.py` with `name`, `available` and `render`.
+1. Write the rendering in `src/reelskit/film/<name>.py` and a class in `providers.py` with `name`, `setup`, `available`, `render` and `still`.
 2. Add it to `PROVIDERS`.
 3. Test at least `available` and the error for a missing program.
 4. Describe it here and in the changelog.

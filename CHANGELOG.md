@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
+- `examples/`: a text film and an animated film with its own music, free to reuse, with a brief, settings, captions and licenses. `reels ci` checks both.
+- `composition` in `film.json`: renders a HyperFrames project (HTML and GSAP) with `reels render`, `reels cover` and previews. HyperFrames is optional and installed separately.
+- `y` and `height` for the elements in `reel.json`: `reels check` finds titles and captions that Instagram, TikTok or YouTube cover with their interface, and `reels frames --zones` shades those places.
+- `reels captions <project> file.srt`: imports captions and finds overlaps, text without a time, captions past the end of the film and text that is too short on screen to read. `captions()` in `motion.js` shows them with highlighted words.
+- `audio` in `film.json`: your own music or voice with a start, fades and volume, brought to the loudness target. `reels check` warns when it has no license entry.
+- `reels cover --at 2.5`: saves one sharp frame as a PNG or JPEG cover, and `--grid` shows how a 3:4 profile grid crops it.
+- `reels render --from 4 --to 8`: renders one part of a film with its sound to a separate preview file.
+- `reels doctor`: checks Python, ffmpeg, the motion packages, Chromium and write access, and prints the install command for each missing part.
 - `motion` engine: films from `data/motion.json` with HTML, SVG and WebGL animation, motion blur and up to 60 fps.
 - `reels recommend`: suggests fps and size from the content type, the platform and the footage, with reasons.
 - Footage analysis that finds repeated frames in clips saved as 60 fps and warns about clips too small for a full-screen crop.
@@ -41,6 +49,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- An animated film no longer stops when Chrome refuses one screenshot, and a page that fails during the film gives a readable message.
+- Animated films are drawn at the chosen size. Before, 4K was enlarged from a 1080p picture, so text looked soft.
+- `reels frames --at` refuses a moment outside the film instead of saving an empty frame.
 - `reels skills sync` removes skills and files that no longer exist in `.agents/skills` and leaves your own skills alone.
 - `reels webhook serve --host ::1` listens on the IPv6 loopback address.
 - The webhook answers 401 to a signature with non-ASCII characters and 400 to a body that is not UTF-8, instead of closing the connection.

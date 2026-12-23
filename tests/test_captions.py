@@ -1,0 +1,153 @@
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from reelskit.cli.app import main
+from reelskit.project.captions import Caption, decode, parse_srt, reading_problems, timing_problems
+from reelskit.project.config import check_project, warnings
+
+SRT = """1
+00:00:00,500 --> 00:00:02,000
+<i>Zażółć</i> gęślą
+
+2
+00:00:02,000 --> 00:00:04,250 X1:10 X2:20
+{\\an8}jaźń
+druga linia
+"""
+CAPTIONS = [Caption(0.5, 2, "Zażółć gęślą"), Caption(2, 4.25, "jaźń\ndruga linia")]
+
+
+class DecodingTests(unittest.TestCase):
+    def test_polish_letters_survive_every_common_encoding(self) -> None:
+        for encoding, name in (
+            ("utf-8", "UTF-8"),
+            ("utf-8-sig", "UTF-8"),
+            ("utf-16", "UTF-16"),
+            ("cp1250", "Windows-1250"),
+        ):
+            with self.subTest(encoding=encoding):
+                text, found = decode(SRT.replace("\n", "\r\n").encode(encoding))
+                self.assertEqual((parse_srt(text), found), ((CAPTIONS, []), name))
+
+
+class ParsingTests(unittest.TestCase):
+    def assert_problem(self, text: str, *parts: str) -> None:
+        problems = parse_srt(text)[1]
+        self.assertEqual(len(problems), 1, problems)
+        for part in parts:
+            self.assertIn(part, problems[0])
+
+    def test_numbers_dots_and_short_fractions_are_optional_details(self) -> None:
+        captions, problems = parse_srt("0:00:01.5 --> 0:00:02.25\nHi\n\n\n\n00:00:03,000 --> 00:00:04,000\n2026\n")
+        self.assertEqual((captions, problems), ([Caption(1.5, 2.25, "Hi"), Caption(3, 4, "2026")], []))
+
+    def test_text_without_a_time_is_named_by_its_place(self) -> None:
+        self.assert_problem(SRT + "\nlost words\n", "caption 3, after 0:04.250", "text without a time: 'lost words'")
+
+    def test_unreadable_time_is_reported(self) -> None:
+        self.assert_problem("1\n00:00:01 --> 00:00:02,000\nHi", "caption 1, at the start of the file", "cannot read")
+
+    def test_missing_empty_line_is_reported(self) -> None:
+        text = "1\n00:00:01,000 --> 00:00:02,000\nA\n2\n00:00:02,000 --> 00:00:03,000\nB"
+        self.assert_problem(text, "caption 1 (0:01.000 to 0:02.000)", "an empty line is missing")
+
+    def test_empty_captions_and_files_are_reported(self) -> None:
+        self.assert_problem("1\n00:00:01,000 --> 00:00:02,000\n<b></b>", "caption 1", "has no text")
+        self.assert_problem("\n\n", "the file has no captions")
+
+
+class TimingTests(unittest.TestCase):
+    def test_correct_times_pass(self) -> None:
+        self.assertEqual(timing_problems(CAPTIONS, 4.25), [])
+        self.assertEqual(timing_problems(CAPTIONS, None), [])
+
+    def test_every_mistake_names_the_caption_and_its_time(self) -> None:
+        captions = [Caption(0, 2, "a"), Caption(1.5, 3, "b"), Caption(4, 4, "c"), Caption(5, 61, "d")]
+        self.assertEqual(
+            timing_problems(captions, 60),
+            [
+                "caption 3 (0:04.000 to 0:04.000): ends before it starts",
+                "caption 4 (0:05.000 to 1:01.000): ends after the film, which lasts 1:00.000",
+                "caption 2 (0:01.500 to 0:03.000): overlaps caption 1, 0:02.000 is its end",
+            ],
+        )
+
+
+class ReadingTests(unittest.TestCase):
+    def test_long_text_in_a_short_time_is_reported(self) -> None:
+        text = "a long sentence that nobody can read"
+        self.assertEqual(reading_problems([Caption(0, 2, text)]), [])
+        self.assertEqual(
+            reading_problems([Caption(0, 1, text)]),
+            ["caption 1 (0:00.000 to 0:01.000): 36 characters in 1.0 s, readers need 1.8 s"],
+        )
+
+    def test_polish_text_needs_more_time(self) -> None:
+        self.assertEqual(reading_problems([Caption(0, 1, "a" * 19)]), [])
+        self.assertEqual(len(reading_problems([Caption(0, 1, "ż" * 19)])), 1)
+
+    def test_single_words_are_read_as_one_sentence(self) -> None:
+        words = [Caption(0, 0.1, "Every"), Caption(0.1, 0.8, "little"), Caption(0.8, 1.6, "word")]
+        self.assertEqual(reading_problems(words), [])
+        fast = [Caption(index / 10, (index + 1) / 10, "word") for index in range(5)]
+        self.assertIn("captions 1 to 5 (from 0:00.000)", reading_problems(fast)[0])
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        self.output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        main(["init", "reel"])
+        self.project = Path("work/projects/reel")
+        self.target = self.project / "data" / "captions.json"
+
+    def captions(self, text: str | None = None, *options: str) -> int:
+        if text is None:
+            return main(["captions", str(self.project)])
+        Path("text.srt").write_text(text, encoding="utf-8")
+        return main(["captions", str(self.project), "text.srt", *options])
+
+    def test_import_is_saved_and_checked_again(self) -> None:
+        self.assertEqual(self.captions(SRT), 0)
+        self.assertIn("2 captions imported", self.output.getvalue())
+        content = json.loads(self.target.read_text(encoding="utf-8"))
+        self.assertEqual(content["captions"][0], {"start": 0.5, "end": 2, "text": "Zażółć gęślą"})
+        self.assertEqual(self.captions(), 0)
+        self.assertEqual(self.captions(SRT), 0)
+
+    def test_problems_stop_the_import(self) -> None:
+        self.assertEqual(self.captions(SRT.replace("00:00:04,250", "00:00:44,250")), 1)
+        self.assertIn("ends after the film, which lasts 0:30.000", self.errors.getvalue())
+        self.assertFalse(self.target.exists())
+
+    def test_other_captions_are_replaced_only_on_request(self) -> None:
+        self.captions(SRT)
+        before = self.target.read_bytes()
+        self.assertEqual(self.captions(SRT.replace("druga", "inna")), 2)
+        self.assertEqual(self.target.read_bytes(), before)
+        self.assertEqual(self.captions(SRT.replace("druga", "inna"), "--replace"), 0)
+        self.assertNotEqual(self.target.read_bytes(), before)
+
+    def test_missing_captions_and_project_are_explained(self) -> None:
+        self.assertEqual(self.captions(), 2)
+        self.assertIn("import an SRT file first", self.errors.getvalue())
+        self.assertEqual(main(["captions", "missing"]), 2)
+        self.assertIn("no such project", self.errors.getvalue())
+
+    def test_project_check_covers_the_captions(self) -> None:
+        self.captions(SRT)
+        content = {"captions": [{"start": 29, "end": 31, "text": "x" * 80}]}
+        self.target.write_text(json.dumps(content), encoding="utf-8")
+        self.assertIn("captions.json: caption 1 (0:29.000 to 0:31.000): ends after", check_project(self.project)[0])
+        self.assertIn("captions.json: caption 1", warnings(self.project)[0])
+        self.target.write_text('{"captions": [{"start": 1, "text": "x"}]}', encoding="utf-8")
+        self.assertEqual(check_project(self.project), ["captions.json: captions item 1: missing fields: end"])
+
+
+if __name__ == "__main__":
+    unittest.main()

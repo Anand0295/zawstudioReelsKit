@@ -83,6 +83,20 @@ Read on 2026-12-22. Check the source before you rely on a limit.
 The Instagram and TikTok limits describe uploads through their APIs. The apps may behave differently.
 A size that breaks a limit gives a note before the render. A file that is too large fails the check after it.
 
+## Covered zones
+
+Every app draws its buttons, profile name and description over the video. `reels check` reports elements that enter these zones,
+and `reels frames --zones` shades them on the review sheet.
+
+| Platform | Top | Bottom | Free height |
+|---|---|---|---|
+| `instagram` | 269 px | 672 px | 269 to 1248 |
+| `tiktok` | 240 px | 660 px | 240 to 1260 |
+| `youtube` | 288 px | 672 px | 288 to 1248 |
+| `all` | 288 px | 672 px | 288 to 1248 |
+
+`all` takes the larger value of each zone. [Research, section 6](../research.md#6-zones-covered-by-the-apps) lists the sources and their limits.
+
 ## Adding a choice
 
-Add an entry to `CONTENT`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit needs an official source.
+Add an entry to `CONTENT`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit or zone needs an official source.

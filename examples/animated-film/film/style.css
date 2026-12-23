@@ -1,0 +1,30 @@
+@font-face { font-family: 'Archivo Black'; src: url('../../assets/fonts/ArchivoBlack-Regular.ttf'); }
+:root { --ink: #14120f; --paper: #f3ead7; --coral: #ff5a3c; --sun: #ffc93c; --blue: #2447e6; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+#stage, .scene, .world, .art { position: absolute; inset: 0; }
+#stage { font-family: 'Archivo Black', sans-serif; letter-spacing: -0.02em; }
+.scene { overflow: hidden; }
+.beat { background: var(--coral); color: var(--ink); }
+.cut { background: var(--paper); color: var(--ink); }
+.idea { background: var(--blue); color: var(--paper); }
+.edges { background: var(--ink); color: var(--paper); }
+.finish { background: var(--sun); color: var(--ink); }
+.title { position: absolute; left: 130px; top: 310px; font-size: 150px; line-height: 1.02; }
+.title .line { display: block; white-space: nowrap; }
+.mask { display: inline-block; overflow: hidden; margin-bottom: -0.16em; padding-bottom: 0.16em; vertical-align: top; }
+.char { display: inline-block; }
+.ring { position: absolute; left: 540px; top: 950px; width: 1000px; height: 1000px; margin: -500px; border: 34px solid #e5482c; border-radius: 50%; }
+.disc { position: absolute; left: 540px; top: 950px; width: 200px; height: 200px; margin: -100px; border-radius: 50%; background: var(--paper); }
+.bar { position: absolute; bottom: 0; width: 164px; height: 1130px; background: var(--coral); transform-origin: bottom; }
+.bar:nth-child(even) { background: var(--ink); }
+.dot { position: absolute; left: 540px; top: 870px; width: 100px; height: 100px; margin: -50px; border-radius: 50%; background: var(--sun); }
+.shade { position: absolute; left: 0; width: 1080px; background: var(--coral); }
+.shade.top { top: 0; height: 288px; transform-origin: top; }
+.shade.bottom { bottom: 0; height: 672px; transform-origin: bottom; }
+.guide { fill: none; stroke: var(--paper); stroke-width: 6; stroke-dasharray: 26 20; }
+.card { position: absolute; left: 130px; top: 850px; width: 820px; height: 190px; border-radius: 28px; background: var(--paper); }
+.command { position: absolute; left: 130px; top: 850px; width: 820px; padding: 56px 48px; border-radius: 28px; background: var(--ink); color: var(--paper); font-size: 64px; line-height: 1; white-space: pre; }
+.caret { display: inline-block; width: 30px; height: 60px; margin-left: 10px; vertical-align: bottom; background: var(--coral); }
+.caption { position: absolute; left: 130px; top: 1130px; width: 820px; padding: 24px 32px; border-radius: 20px; background: var(--ink); color: #8f887b; font-size: 40px; line-height: 1.2; letter-spacing: 0; text-align: center; }
+.spoken { color: var(--paper); }

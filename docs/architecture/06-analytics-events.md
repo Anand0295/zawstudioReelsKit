@@ -30,6 +30,8 @@ Events are a local log of actions in `work/analytics/events.jsonl` (JSON Lines).
 
 Every `render_started` is followed by `render_finished` or `render_failed`. A start without an end means that the render is still running or that the whole process was killed.
 
+A preview of a range also records `preview`, `from` and `to`.
+
 `reason` is one of: `stopped by the user`, `missing file`, `no access to a file`, `file error`, `invalid film`, `engine error`, `unexpected error`. The full message appears only in the terminal, because it can hold file paths.
 
 ## Privacy

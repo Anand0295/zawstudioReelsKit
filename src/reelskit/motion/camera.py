@@ -9,6 +9,8 @@ from reelskit.motion.spec import MotionSpec
 
 START_TIMEOUT_MS = 30_000
 JPEG_QUALITY = 96
+CAPTURE_ATTEMPTS = 5
+CAPTURE_PAUSE_MS = 200
 _WATCH_ERRORS = """
 for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
@@ -41,12 +43,34 @@ class Camera:
         except Exception as error:
             raise MotionError(f"the film page did not start: {'; '.join(self.errors) or error}") from error
         self._page.evaluate("window.film.ready")
+        self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
 
+    def _screenshot(self, time: float, options: dict[str, Any]) -> bytes:
+        """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size.
+
+        Chrome sometimes refuses a single screenshot, so a refused one is taken again after a short pause.
+        """
+        try:
+            self._page.evaluate("t => { window.film.seek(t) }", time)
+        except Exception as error:
+            raise MotionError(f"the film page failed at {time:g} s: {error}") from error
+        for attempt in range(1, CAPTURE_ATTEMPTS + 1):
+            try:
+                answer = self._session.send("Page.captureScreenshot", options | {"clip": self._clip})
+                return base64.b64decode(answer["data"])
+            except Exception as error:
+                if attempt == CAPTURE_ATTEMPTS:
+                    raise MotionError(f"the browser cannot capture {time:g} s of the film: {error}") from error
+                self._page.wait_for_timeout(CAPTURE_PAUSE_MS)
+        raise AssertionError("unreachable")
+
     def shoot(self, time: float) -> bytes:
-        self._page.evaluate("t => { window.film.seek(t) }", time)
-        options = {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True}
-        return base64.b64decode(self._session.send("Page.captureScreenshot", options)["data"])
+        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+
+    def photograph(self, time: float) -> bytes:
+        """Capture one moment as a lossless PNG."""
+        return self._screenshot(time, {"format": "png"})
 
     def expose(self, times: Sequence[float]) -> list[bytes]:
         """Capture the samples of one frame. Equal first and last samples mean that nothing moves in between."""

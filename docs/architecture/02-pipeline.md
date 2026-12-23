@@ -13,12 +13,16 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
+| `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, `data/reel.json` and the project folders |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
-| `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png` |
+| `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
+| `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames to `out/frames.png`; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
+| `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
+| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loudness <file>` | sound | measures integrated loudness |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
@@ -40,7 +44,7 @@ flowchart LR
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
 | `duration_s` | yes | from 3 to 180 s |
 | `loudness_lufs` | yes | loudness target |
-| `elements` | yes | items checked against the margins |
+| `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 
 [13-render-settings.md](13-render-settings.md) explains how `auto` is resolved.
 
@@ -72,10 +76,68 @@ When a project has both files, `reels render` uses `motion.json`.
 | `logo` | no | relative path to an existing file |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | default −14 |
+| `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
+
+| `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
+
+### Your own music or voice
+
+```json
+{
+  "audio": {
+    "file": "work/assets/music/theme.mp3",
+    "start_s": 12.5,
+    "volume": 1,
+    "fade_in_s": 0.5,
+    "fade_out_s": 1.5
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | WAV, MP3 or another file that ffmpeg reads, path from the repository root |
+| `start_s` | the second of the track at which the film starts, default 0 |
+| `volume` | above 0, at most 1; applied after `audio_lufs`, so 0.5 makes the film 6 dB quieter on purpose |
+| `fade_in_s`, `fade_out_s` | length of the fades, default 0 |
+
+The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
+`reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
+
+## `data/captions.json`
+
+`reels captions <folder> file.srt` creates it from an SRT file in UTF-8, UTF-16 or Windows-1250. Styling tags are removed.
+
+```json
+{ "captions": [{ "start": 0.5, "end": 2, "text": "First words" }] }
+```
+
+| Problem | Result |
+|---|---|
+| captions overlap, end before they start or after the film | `[FAIL]`, nothing is imported |
+| text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
+| more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
+
+Captions of up to three words that follow each other count as one sentence, because people read them together.
+The limits come from the Netflix guides for [English](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide)
+and [Polish](https://partnerhelp.netflixstudios.com/hc/en-us/articles/216787928-Polish-Timed-Text-Style-Guide), checked on 2026-12-22.
+
+A film page shows the captions with one helper:
+
+```js
+import { captions, createFilm } from 'motion';
+
+const file = await fetch('../data/captions.json').then((response) => response.json());
+const show = captions(document.getElementById('stage'), file.captions);
+createFilm({ duration, scenes, always: show, ready: document.fonts.ready });
+```
+
+Each caption is a `p.caption` with a `span.word` for every word. A word gets the class `spoken` when its turn comes.
+SRT holds one time per caption, so the turns inside a caption follow the length of the words. Use one word per caption for exact highlights.
 
 ## Events
 

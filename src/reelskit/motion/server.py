@@ -11,7 +11,7 @@ from typing import override
 
 RUNTIME = Path(__file__).parent / "runtime"
 RUNTIME_URL = "/@reelskit/"
-MIME_TYPES = {".js": "text/javascript", ".svg": "image/svg+xml"}
+MIME_TYPES = {".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml"}
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):

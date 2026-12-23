@@ -1,0 +1,33 @@
+# Examples
+
+Two finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
+
+| Example | Engine | What it shows |
+|---|---|---|
+| [text-film](text-film/) | `ffmpeg` | scenes, fades and coloured backgrounds in one `film.json`, without any code |
+| [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
+
+```sh
+reels render examples/text-film
+reels render examples/animated-film
+```
+
+Each film is saved in the `out/` folder of its example, which git ignores.
+
+## Every stage
+
+1. **Brief.** `brief.md` holds the goal and the plan of the scenes.
+2. **Check.** `reels check examples/animated-film` finds broken settings and text that the apps would cover.
+3. **Captions.** `reels captions examples/animated-film examples/animated-film/captions.srt --replace` imports the text with its timing.
+4. **Review.** `reels frames examples/animated-film --zones` saves a sheet of frames with the covered places shaded.
+5. **Preview.** `reels render examples/animated-film --quality draft --from 4 --to 9` renders only a part.
+6. **Render.** `reels render examples/animated-film` makes the film and checks its loudness and file size.
+7. **Cover.** `reels cover examples/animated-film --at 7.9 --grid` saves a sharp picture for the profile.
+
+## Make it yours
+
+Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font.
+
+## Licenses
+
+The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).

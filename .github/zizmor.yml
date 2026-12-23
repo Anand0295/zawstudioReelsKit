@@ -5,3 +5,6 @@ rules:
     ignore:
       - labeler.yml
       - retry.yml
+  adhoc-packages:
+    ignore:
+      - action.yml

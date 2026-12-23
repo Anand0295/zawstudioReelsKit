@@ -9,6 +9,7 @@ from unittest import mock
 
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
@@ -52,6 +53,24 @@ class CommandTests(unittest.TestCase):
                     self.errors.truncate()
                     self.assertEqual(main([command, str(project)]), code)
                     self.assertRegex(self.errors.getvalue(), rf"motion\.json: {field} must be a (whole )?number")
+
+    def test_review_sheet_refuses_moments_outside_the_film(self) -> None:
+        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        for value in ("99", "4", "-1", "nan"):
+            with self.subTest(value=value):
+                self.assertEqual(main(["frames", "reel", "--at", "1", value]), 2)
+        self.assertEqual(self.errors.getvalue().count("outside the film, choose a moment from 0 to less than 4 s"), 4)
+
+    def test_cover_explains_a_wrong_moment_format_and_project(self) -> None:
+        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        for project, options, message in (
+            ("reel", ("--at", "4"), "4 s is outside the film"),
+            ("reel", ("--at", "1", "--out", "cover.webp"), "choose a .png, .jpg, .jpeg file"),
+            ("missing", ("--at", "1"), "no motion.json or film.json"),
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(main(["cover", project, *options]), 2)
+                self.assertIn(message, self.errors.getvalue())
 
     def test_render_needs_at_least_one_worker(self) -> None:
         for value in ("0", "-2", "two"):
@@ -102,13 +121,30 @@ class RenderEventTests(unittest.TestCase):
         path = workspace.PROJECTS / "reel" / "data" / "film.json"
         path.write_text(json.dumps(film | {"scenes": [scene()]}), encoding="utf-8")
 
-    def render(self, outcome: Any) -> list[dict[str, Any]]:
+    def render(self, outcome: Any, *options: str) -> list[dict[str, Any]]:
         with (
             mock.patch.object(FfmpegProvider, "available", return_value=True),
-            mock.patch.object(FfmpegProvider, "render", side_effect=outcome),
+            mock.patch.object(FfmpegProvider, "render", side_effect=outcome) as self.job,
         ):
-            self.code = main(["render", str(workspace.PROJECTS / "reel"), "--skip-loudness"])
+            self.code = main(["render", str(workspace.PROJECTS / "reel"), "--skip-loudness", *options])
         return EventLog(workspace.EVENTS).read()
+
+    def test_preview_goes_to_its_own_file(self) -> None:
+        full = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        events = self.render(lambda *arguments: arguments[2], "--from", "1", "--to", "3", "--fps", "30")
+        self.assertEqual(self.code, 0)
+        self.assertEqual(self.job.call_args.args[2], full.with_name("reel.preview.mp4"))
+        self.assertEqual(self.job.call_args.args[-1], Span(30, 90, 30))
+        details = events[-1]["properties"]
+        self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
+
+    def test_preview_refuses_the_full_file_and_a_wrong_range(self) -> None:
+        full = str(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        for options in (("--from", "1", "--out", full), ("--from", "4", "--to", "9"), ("--to", "0")):
+            with self.subTest(options=options):
+                self.assertEqual(self.render(None, *options), [])
+                self.assertEqual(self.code, 2)
+                self.job.assert_not_called()
 
     def test_failed_render_is_recorded_without_the_message(self) -> None:
         events = self.render([RuntimeError("ffmpeg failed: C:/Users/someone/film.mp4")])

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import wave
 from pathlib import Path
 
@@ -31,7 +32,10 @@ def reverb(x: Audio, rng: np.random.Generator, seconds: float = 2.0, damping: fl
     """Convolve with a synthetic stereo hall. Returns the wet signal only."""
     tail = filtered(noise(seconds, rng, 2), "lowpass", damping) * decay(seconds, seconds / 5, 0.006)[:, None]
     tail = filtered(tail, "highpass", 220)
-    tail /= np.sqrt(np.sum(tail**2, axis=0))
+    energy = np.sqrt(np.sum(tail**2, axis=0))
+    if not energy.all():
+        return np.zeros_like(x)
+    tail /= energy
     wet = signal.oaconvolve(np.pad(x, ((int(0.018 * SR), 0), (0, 0))), tail, axes=0)
     result: Audio = wet[: len(x)]
     return result
@@ -82,34 +86,43 @@ def limit(x: Audio, ceiling_db: float = -1.8, lookahead: float = 0.004, release:
 
 
 def loudness(x: Audio) -> float:
-    """Integrated loudness in LUFS following ITU-R BS.1770 gating."""
+    """Integrated loudness in LUFS following ITU-R BS.1770 gating.
+
+    Sound shorter than one 0.4 s block is measured as a single block. Silence and empty sound give minus infinity.
+    """
+    if not x.any():
+        return -math.inf
     shelf = signal.lfilter(
         [1.53512485958697, -2.69169618940638, 1.19839281085285], [1.0, -1.69065929318241, 0.73248077421585], x, axis=0
     )
     weighted = signal.lfilter([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621], shelf, axis=0)
-    size, hop = int(0.4 * SR), int(0.1 * SR)
+    size, hop = min(int(0.4 * SR), len(x)), int(0.1 * SR)
     total = np.concatenate([[0.0], np.cumsum(np.sum(weighted**2, axis=1))])
     starts = np.arange(0, len(x) - size + 1, hop)
     power = (total[starts + size] - total[starts]) / size
     level = -0.691 + 10 * np.log10(np.maximum(power, 1e-12))
     gated = power[level > -70]
+    if not gated.size:
+        return -math.inf
     threshold = -0.691 + 10 * np.log10(gated.mean()) - 10
     return float(-0.691 + 10 * np.log10(power[(level > -70) & (level > threshold)].mean()))
 
 
 def master(x: Audio, target_lufs: float = -14.0, drive: float = 1.15) -> Audio:
-    """Glue, saturate and limit a mix until it reaches the target loudness."""
+    """Glue, saturate and limit a mix until it reaches the target loudness. Silence stays silent."""
     x = filtered(x, "highpass", 32)
     x = x + 0.5 * filtered(x, "highpass", 3000, 1)
-    x = x / np.abs(x).max()
-    x = np.tanh(x * drive * 1.4) / np.tanh(drive * 1.4)
-    gain = target_lufs - loudness(x)
-    out = x
+    peak = np.abs(x).max(initial=0)
+    if peak == 0:
+        return x
+    x = np.tanh(x / peak * drive * 1.4) / np.tanh(drive * 1.4)
+    out: Audio = x
+    level = loudness(x)
+    gain = 0.0 if level == -math.inf else target_lufs - level
     for _ in range(4):
         out = limit(x * 10 ** (gain / 20))
-        gain += target_lufs - loudness(out)
-    result: Audio = out
-    return result
+        gain += target_lufs - max(loudness(out), target_lufs - 60)
+    return out
 
 
 def write_wav(path: Path, x: Audio) -> Path:

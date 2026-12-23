@@ -41,6 +41,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- `reels skills sync` removes skills and files that no longer exist in `.agents/skills` and leaves your own skills alone.
+- `reels webhook serve --host ::1` listens on the IPv6 loopback address.
+- The webhook answers 401 to a signature with non-ASCII characters and 400 to a body that is not UTF-8, instead of closing the connection.
+- A failed or stopped render writes `render_failed` with the engine, the time and a short reason. Finished renders also record their time.
+- `reels events --last 0` is refused instead of printing the whole log.
+- `reels render --workers` refuses zero and negative numbers before the render starts.
+- Mastering silence returns silence, and sound shorter than 0.4 s can be measured. Both returned NaN before.
+- `reels assets scan` gives every file its own id, also when names repeat.
+- `reels check` also reads `data/film.json` and reports broken JSON, missing or unknown fields, wrong values and missing files.
+- A wrong value type in `motion.json` gives a message with the field and the expected type instead of a traceback.
+- Text films draw `%` and other special characters exactly as written.
 - The macOS instructions install `ffmpeg-full`, because the plain Homebrew `ffmpeg` cannot draw text.
 - A film page with a script error is reported at once instead of after 30 seconds.
 - `reels ci` no longer stops with an error when git is not installed.

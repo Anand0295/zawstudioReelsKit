@@ -3,9 +3,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import socket
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from typing import Any, override
 
 SIGNATURE_HEADER = "X-Reels-Signature"
@@ -44,16 +46,16 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
     if abs(current - timestamp) > tolerance:
         raise SignatureError("the signature is outside the time window (possible replay)")
     expected = sign(secret, body, timestamp).split("v1=", 1)[1]
-    if not hmac.compare_digest(expected, received):
+    if not hmac.compare_digest(expected.encode(), received.encode(errors="replace")):
         raise SignatureError("the signature does not match")
 
 
 def parse_event(body: bytes) -> dict[str, Any]:
     try:
         event = json.loads(body)
-    except json.JSONDecodeError as error:
-        raise WebhookError(f"the body is not valid JSON: {error.msg}") from None
-    if not isinstance(event, dict) or event.get("type") not in ALLOWED_TYPES or "data" not in event:
+    except ValueError, RecursionError:
+        raise WebhookError("the body is not valid JSON") from None
+    if not isinstance(event, dict) or str(event.get("type")) not in ALLOWED_TYPES or "data" not in event:
         raise WebhookError("unknown event type or missing data field")
     return event
 
@@ -94,17 +96,33 @@ class WebhookHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+class LoopbackServer(ThreadingHTTPServer):
+    """HTTP server that starts at once. The standard one first asks DNS for the name of its own address."""
+
+    @override
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+
+class LoopbackServerV6(LoopbackServer):
+    address_family = socket.AF_INET6
+
+
 def make_server(
     host: str,
     port: int,
     secret: bytes,
     on_event: Callable[[dict[str, Any]], None],
 ) -> ThreadingHTTPServer:
-    if host not in {"127.0.0.1", "localhost", "::1"}:
-        raise ValueError("the receiver only binds to loopback (127.0.0.1); use a proxy for external access")
+    if host not in LOOPBACK:
+        raise ValueError(f"the receiver only binds to {', '.join(LOOPBACK)}; use a proxy for external access")
     handler = type(
         "BoundWebhookHandler",
         (WebhookHandler,),
         {"secret": secret, "on_event": staticmethod(on_event)},
     )
-    return ThreadingHTTPServer((host, port), handler)
+    return LOOPBACK[host]((host, port), handler)
+
+
+LOOPBACK = {"127.0.0.1": LoopbackServer, "localhost": LoopbackServer, "::1": LoopbackServerV6}

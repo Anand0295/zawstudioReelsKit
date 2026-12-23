@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import time
@@ -53,6 +54,24 @@ class TextFilmTests(LiveTestCase):
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
 
+    def test_special_characters_are_drawn_as_written(self) -> None:
+        texts = ("100%", "a%b", "a\\b", "a:b", "it's", "%{pts}", "a,b;c[d]")
+        pieces = [
+            {"start": index, "end": index + 1, "text": text, "size": 160, "y": 800, "fade_s": 0.05}
+            for index, text in enumerate(texts)
+        ]
+        plain = [scene | {"text": "a"} for scene in pieces]
+        for name, scenes in (("special", pieces), ("plain", plain)):
+            self.write("work/projects/text/data/film.json", self.film | {"duration_s": len(texts), "scenes": scenes})
+            self.reels("render", self.project, "--quality", "draft", "--out", self.root / f"{name}.mp4")
+        for index, text in enumerate(texts):
+            special, single = (
+                sum(value > 128 for value in raw_picture(self.root / f"{name}.mp4", index + 0.5, (360, 640)))
+                for name in ("special", "plain")
+            )
+            with self.subTest(text=text):
+                self.assertGreater(special, single * 1.3)
+
     def test_missing_font_gives_a_readable_error(self) -> None:
         self.write("work/projects/text/data/film.json", self.film | {"font": "work/assets/fonts/None.ttf"})
         self.assertIn("missing font file", self.reels("render", self.project, code=2))
@@ -91,6 +110,9 @@ class MotionFilmTests(LiveTestCase):
         started = time.monotonic()
         self.assertIn("broken scene", self.reels("frames", self.project, code=2))
         self.assertLess(time.monotonic() - started, 20, "the error waits for the start timeout")
+        self.reels("render", self.project, "--quality", "draft", "--workers", "1", code=2)
+        event = json.loads(self.reels("events", "--last", "1"))
+        self.assertEqual((event["event"], event["properties"]["reason"]), ("render_failed", "engine error"))
 
 
 class FootageTests(LiveTestCase):

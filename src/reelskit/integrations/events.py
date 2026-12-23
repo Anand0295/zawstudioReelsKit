@@ -15,6 +15,7 @@ KNOWN_EVENTS = frozenset(
         "check_failed",
         "render_started",
         "render_finished",
+        "render_failed",
         "loudness_measured",
         "webhook_received",
         "publish_requested",

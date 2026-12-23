@@ -23,6 +23,11 @@ class FilterGraphTests(unittest.TestCase):
         self.assertIn("textfile=scene0_line1.txt", graph)
         self.assertIn(f"y={800 + round(80 * LINE_SPACING)}", graph)
 
+    def test_text_is_drawn_without_expansion(self) -> None:
+        graph = build_filter_graph(film_spec(scenes=[scene(text="Sale 50% off")]))
+        self.assertIn("textfile=scene0_line0.txt:expansion=none:", graph)
+        self.assertNotIn("50%", graph)
+
     def test_scene_font_is_used(self) -> None:
         graph = build_filter_graph(film_spec(scenes=[scene(font="fonts/Bold.ttf")]))
         self.assertIn("fontfile=font1.ttf", graph)

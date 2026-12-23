@@ -1,0 +1,81 @@
+import tempfile
+import unittest
+from dataclasses import dataclass
+from pathlib import Path
+
+from reelskit.schema import SpecError, build, read_object
+from support import touch
+
+
+@dataclass(frozen=True, slots=True)
+class Part:
+    name: str
+    level: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.level < 0:
+            raise ValueError("level cannot be negative")
+
+
+@dataclass(frozen=True, slots=True)
+class Whole:
+    title: str
+    count: int = 1
+    ready: bool = False
+    size: tuple[int, int] = (1, 1)
+    note: str | None = None
+    parts: tuple[Part, ...] = ()
+
+
+class BuildTests(unittest.TestCase):
+    def assert_problems(self, raw: object, *expected: str) -> None:
+        with self.assertRaises(SpecError) as caught:
+            build(Whole, raw, "a.json")
+        self.assertEqual(caught.exception.problems, list(expected))
+
+    def test_values_get_the_declared_types(self) -> None:
+        raw = {"title": "A", "count": 2.0, "size": [3, 4], "note": None, "parts": [{"name": "B", "level": 2}]}
+        whole = build(Whole, raw, "a.json")
+        self.assertEqual(whole, Whole("A", 2, size=(3, 4), parts=(Part("B", 2.0),)))
+        self.assertIsInstance(whole.count, int)
+        self.assertIsInstance(whole.parts[0].level, float)
+
+    def test_every_wrong_value_is_named_at_once(self) -> None:
+        self.assert_problems(
+            {"title": None, "count": 1.5, "ready": 1, "size": [1], "note": 5},
+            "a.json: title must be text",
+            "a.json: count must be a whole number",
+            "a.json: ready must be true or false",
+            "a.json: size must have 2 values",
+            "a.json: note must be text",
+        )
+
+    def test_problems_inside_lists_name_the_item(self) -> None:
+        self.assert_problems(
+            {"title": "A", "parts": [{"name": "B"}, {"level": "x"}, {"name": "C", "level": -1}, 7]},
+            "a.json: parts item 2: missing fields: name",
+            "a.json: parts item 2: level must be a number",
+            "a.json: parts item 3: level cannot be negative",
+            "a.json: parts item 4 must be an object",
+        )
+
+    def test_numbers_must_be_finite_and_not_booleans(self) -> None:
+        for value in (True, float("nan"), float("inf"), 10**400):
+            with self.subTest(value=value):
+                self.assert_problems({"title": "A", "count": value}, "a.json: count must be a whole number")
+
+    def test_unknown_fields_and_other_shapes_are_rejected(self) -> None:
+        self.assert_problems({"title": "A", "b": 1, "a": 1}, "a.json: unknown fields: a, b")
+        self.assert_problems([], "a.json must be an object")
+
+
+class ReadTests(unittest.TestCase):
+    def test_unreadable_files_are_named(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for content, message in ((b"{", "invalid JSON"), (b"\xff", "invalid JSON"), (b"[]", "must hold")):
+            with self.subTest(content=content), self.assertRaisesRegex(SpecError, f"a.json: {message}"):
+                read_object(touch(root / "a.json", content))
+
+
+if __name__ == "__main__":
+    unittest.main()

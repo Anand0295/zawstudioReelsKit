@@ -48,7 +48,7 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             y = scene.y + round(line_index * scene.size * LINE_SPACING)
             layers.append(
                 f"drawtext=fontfile={spec.fonts[scene.font or spec.font]}:textfile={_line_file(index, line_index)}"
-                f":fontsize={scene.size}:fontcolor={_color(scene.color)}"
+                f":expansion=none:fontsize={scene.size}:fontcolor={_color(scene.color)}"
                 f":x=(w-text_w)/2:y={y}:alpha={alpha}:enable={enable}"
             )
     return layers

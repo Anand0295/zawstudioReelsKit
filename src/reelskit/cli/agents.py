@@ -16,10 +16,12 @@ def _list(_: argparse.Namespace) -> int:
 
 
 def _sync(args: argparse.Namespace) -> int:
-    copied = sync(args.agent, Path.cwd())
-    for destination in copied:
+    result = sync(args.agent, Path.cwd())
+    for destination in result.copied:
         console.success(f"copied: {destination}")
-    if not copied:
+    for destination in result.removed:
+        console.success(f"removed: {destination}")
+    if TARGETS[args.agent] is None:
         console.success(f"{args.agent} reads .agents/skills directly, nothing to copy")
     return 0
 

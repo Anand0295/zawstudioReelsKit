@@ -34,6 +34,33 @@ class AssetTests(unittest.TestCase):
         self.assertEqual((records[0].id, records[0].license), ("mine", "OFL-1.1"))
         self.assertEqual(verify(self.root, records), [])
 
+    def test_files_with_the_same_name_get_unique_ids(self) -> None:
+        for name in ("logo.svg", "logo.png", "dark/logo.png", "light/logo.png", "logo"):
+            touch(self.root / "brand" / name)
+        self.font.unlink()
+        records = scan(self.root)
+        self.assertEqual(len({record.id for record in records}), 5)
+        self.assertEqual(verify(self.root, records), [])
+        save_manifest(self.root, records)
+        self.assertEqual(scan(self.root), records)
+
+    def test_a_new_file_never_takes_an_id_from_the_manifest(self) -> None:
+        touch(self.root / "brand" / "logo.svg")
+        save_manifest(self.root, scan(self.root))
+        touch(self.root / "brand" / "logo.png")
+        ids = {record.path: record.id for record in scan(self.root)}
+        self.assertEqual((ids["brand/logo.svg"], ids["brand/logo.png"]), ("brand-logo", "brand-logo-png"))
+
+    def test_repeated_ids_from_an_older_manifest_are_repaired(self) -> None:
+        paths = ("brand/logo.png", "brand/logo.svg")
+        for path in paths:
+            touch(self.root / path)
+        self.font.unlink()
+        save_manifest(self.root, [AssetRecord("brand-logo", "brand", path, "", source="me") for path in paths])
+        records = scan(self.root)
+        self.assertEqual([record.id for record in records], ["brand-logo", "brand-logo-svg"])
+        self.assertEqual([record.source for record in records], ["me", "me"])
+
     def test_missing_files_are_optional_in_clean_clones(self) -> None:
         save_manifest(self.root, [AssetRecord("mine", "font", "fonts/a.ttf", "0" * 64, license="OFL-1.1")])
         records = scan(self.root)

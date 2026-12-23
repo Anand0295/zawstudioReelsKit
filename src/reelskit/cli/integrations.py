@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.cli import console
-from reelskit.cli.arguments import Commands
+from reelskit.cli.arguments import Commands, positive
 from reelskit.integrations.events import Event, EventLog
 from reelskit.integrations.tokens import load_token
-from reelskit.integrations.webhooks import make_server
+from reelskit.integrations.webhooks import LOOPBACK, make_server
 from reelskit.project import workspace
 
 
@@ -33,7 +33,8 @@ def _serve(args: argparse.Namespace) -> int:
         log.append(Event("webhook_received", str(project), {"type": event["type"]}))
 
     with make_server(args.host, args.port, token.value.encode(), on_event) as server:
-        console.success(f"listening on http://{args.host}:{args.port} (Ctrl+C to stop)")
+        host = f"[{args.host}]" if ":" in args.host else args.host
+        console.success(f"listening on http://{host}:{args.port} (Ctrl+C to stop)")
         with contextlib.suppress(KeyboardInterrupt):
             server.serve_forever()
     return 0
@@ -41,11 +42,11 @@ def _serve(args: argparse.Namespace) -> int:
 
 def register(commands: Commands) -> None:
     events = commands.add_parser("events", help="show the latest analytics events")
-    events.add_argument("--last", type=int, default=20)
+    events.add_argument("--last", type=positive, default=20)
     events.set_defaults(handler=_events)
 
     webhook = commands.add_parser("webhook", help="webhooks").add_subparsers(dest="action", required=True)
     serve = webhook.add_parser("serve", help="receive webhooks locally (token in REELS_WEBHOOK_TOKEN)")
-    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--host", default="127.0.0.1", choices=tuple(LOOPBACK), help="loopback address to listen on")
     serve.add_argument("--port", type=int, default=8765)
     serve.set_defaults(handler=_serve)

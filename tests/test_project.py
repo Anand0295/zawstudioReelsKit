@@ -1,3 +1,4 @@
+import contextlib
 import json
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from typing import Any
 from reelskit.project.config import check_project, default_config, validate_config
 from reelskit.project.margins import Element, violations
 from reelskit.project.scaffold import FOLDERS, scaffold
+from support import scene, touch
 
 
 class ScaffoldTests(unittest.TestCase):
@@ -59,6 +61,35 @@ class ConfigTests(unittest.TestCase):
     def test_broken_json_is_reported(self) -> None:
         (self.project / "data" / "reel.json").write_text("{", encoding="utf-8")
         self.assertIn("invalid JSON", check_project(self.project)[0])
+
+    def film_problems(self, content: object) -> list[str]:
+        text = content if isinstance(content, str) else json.dumps(content)
+        (self.project / "data" / "film.json").write_text(text, encoding="utf-8")
+        return check_project(self.project)
+
+    def test_broken_film_file_is_reported(self) -> None:
+        self.assertIn("film.json: invalid JSON", self.film_problems("{")[0])
+        self.assertEqual(
+            self.film_problems({"fps": 999}),
+            ["film.json: missing fields: background, duration_s, font, scenes, size"],
+        )
+
+    def test_wrong_values_and_missing_files_in_a_film_are_reported(self) -> None:
+        film = {"duration_s": 15, "fps": 999, "size": [1080, 1920], "background": "#000000", "font": "none.ttf"}
+        problems = self.film_problems(film | {"scenes": [scene(end=20)], "provider": "radio"})
+        self.assertEqual(len(problems), 4)
+        for part in ("fps must be one of", "missing font file", "ends after the film", "unknown provider 'radio'"):
+            self.assertTrue(any(problem.startswith("film.json: ") and part in problem for problem in problems), part)
+        self.assertEqual(
+            self.film_problems(film | {"scenes": [scene(start="0")]}),
+            ["film.json: scenes item 1: start must be a number"],
+        )
+
+    def test_valid_film_passes(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        touch(self.project / "Main.ttf")
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        self.assertEqual(self.film_problems(film | {"scenes": [scene()]}), [])
 
     def test_wrong_fps_and_format_are_reported(self) -> None:
         errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})

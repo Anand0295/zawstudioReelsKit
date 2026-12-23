@@ -10,7 +10,7 @@ class FilmSpecTests(unittest.TestCase):
             FilmSpec.from_dict({"duration_s": 5, "fps": 30, "size": [1080, 1920]})
 
     def test_unknown_scene_field_is_rejected(self) -> None:
-        with self.assertRaisesRegex(ValueError, "invalid scene"):
+        with self.assertRaisesRegex(ValueError, "scenes item 1: unknown fields: speed"):
             film_spec(scenes=[scene(speed=2)])
 
     def test_scene_rejects_bad_times_and_colors(self) -> None:

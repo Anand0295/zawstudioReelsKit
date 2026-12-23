@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from pathlib import Path
 
+from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, TARGET_LUFS
 
 
@@ -35,14 +35,15 @@ class MotionSpec:
 
 
 def load_spec(path: Path) -> MotionSpec:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if unknown := set(raw) - {field.name for field in fields(MotionSpec)}:
-        raise ValueError(f"unknown fields in {path.name}: {', '.join(sorted(unknown))}")
-    if missing := {"page", "duration"} - set(raw):
-        raise ValueError(f"missing fields in {path.name}: {', '.join(sorted(missing))}")
-    spec = MotionSpec(**raw)
-    if spec.duration <= 0 or spec.fps <= 0 or spec.samples < 1 or not 0 <= spec.shutter <= 1:
-        raise ValueError(f"invalid duration, fps, samples or shutter in {path.name}")
+    spec = build(MotionSpec, read_object(path), path.name)
+    rules = {
+        "duration must be greater than 0": spec.duration > 0,
+        "fps must be greater than 0": spec.fps > 0,
+        "samples must be 1 or more": spec.samples >= 1,
+        "shutter must be from 0 to 1": 0 <= spec.shutter <= 1,
+    }
+    if broken := [f"{path.name}: {rule}" for rule, met in rules.items() if not met]:
+        raise SpecError(broken)
     return spec
 
 

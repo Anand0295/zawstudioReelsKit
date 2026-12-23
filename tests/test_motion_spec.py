@@ -29,6 +29,14 @@ class MotionSpecTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duration, page"):
             self.load(fps=60)
 
+    def test_wrong_types_are_named(self) -> None:
+        cases = {"duration": "a number", "page": "text", "fps": "a whole number", "shutter": "a number"}
+        for field, expected in cases.items():
+            for value in ("10" if field != "page" else 10, None, [1]):
+                message = f"^motion.json: {field} must be {expected}$"
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, message):
+                    self.load(**{"page": "a.html", "duration": 1, field: value})
+
     def test_samples_stay_inside_the_open_shutter(self) -> None:
         times = MotionSpec("a.html", 1, fps=60, samples=5, shutter=0.5).sample_times(30)
         self.assertEqual(len(times), 5)

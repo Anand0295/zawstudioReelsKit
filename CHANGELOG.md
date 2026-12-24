@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Render and doctor quote the motion extra and only suggest an editable install from the kit's source root (#63).
+
 ## [0.2.0] - 2026-12-23
 
 The first published version. It includes 0.1.0, which was never released on its own.

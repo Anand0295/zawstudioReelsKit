@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reels events` shows the good events when a line of `events.jsonl` is damaged, for example by a power cut, and warns with the file and the line number. The next event starts on a new line after an unfinished one.
 - `split()` in `motion.js` keeps each character a person sees in one piece: emoji with skin tones, families and flags, and letters with combining accents such as Polish letters written in two parts.
 - Mono sound from `compose()` in `score.py` plays at the right speed on both channels. `write_wav`, `master` and `loudness` accept `(samples,)`, `(samples, 1)` and `(samples, 2)` and refuse other shapes, empty sound for a WAV file and NaN or infinite values with a clear message.
+- `reels render` refuses `--provider` for `motion.json` and `--workers` for `film.json` with exit code 2 instead of ignoring them, says which file it renders when a project has both, and its help names the engine each option belongs to.
 
 ## [0.2.0] - 2026-12-23
 

@@ -5,8 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
-
-- `split()` in `motion.js` keeps each character a person sees in one piece: emoji with skin tones, families and flags, and letters with combining accents such as Polish letters written in two parts (#49).
+- A damaged `manifest.json` in the assets ends with one `[FAIL]` line that names the file, the entry and the field, and exit code 2, instead of a Python traceback. `reels ci` reports it as a failed assets check.
+- `split()` in `motion.js` keeps each character a person sees in one piece: emoji with skin tones, families and flags, and letters with combining accents such as Polish letters written in two parts.
 
 ## [0.2.0] - 2026-12-23
 

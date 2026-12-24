@@ -34,7 +34,7 @@ def _run(command: list[str], data: bytes | None = None) -> None:
 
 
 def packages_fix() -> str:
-    root = Path.cwd()
+    root = Path.cwd().resolve()
     if (root / "pyproject.toml").is_file() and Path(__file__).resolve() == root / "src/reelskit/motion/render.py":
         return PACKAGES_FIX
     return 'python -m pip install "zawstudioReelsKit[motion]"'

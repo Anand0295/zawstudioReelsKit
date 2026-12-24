@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `split()` in `motion.js` keeps each character a person sees in one piece: emoji with skin tones, families and flags, and letters with combining accents such as Polish letters written in two parts (#49).
+
 ## [0.2.0] - 2026-12-23
 
 The first published version. It includes 0.1.0, which was never released on its own.

@@ -79,6 +79,25 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(stopped.exception.code, 2)
         self.assertEqual(self.errors.getvalue().count("argument --workers: must be a whole number, 1 or more"), 3)
 
+    def test_render_refuses_an_option_for_the_other_engine(self) -> None:
+        touch(Path("motion/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        touch(Path("film/data/film.json"), b"{}")
+        for project, option, message in (
+            ("motion", ("--provider", "hyperframes"), "--provider works only with film.json"),
+            ("film", ("--workers", "2"), "--workers works only with motion.json"),
+        ):
+            with self.subTest(option=option[0]):
+                self.assertEqual(main(["render", project, *option]), 2)
+                self.assertIn(message, self.errors.getvalue())
+        self.assertNotIn("Settings:", self.output.getvalue())
+
+    def test_render_says_which_file_is_used_when_there_are_both(self) -> None:
+        touch(Path("both/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        touch(Path("both/data/film.json"), b"{}")
+        self.assertEqual(main(["render", "both", "--provider", "ffmpeg"]), 2)
+        self.assertIn("has motion.json and film.json, so motion.json is rendered", self.output.getvalue())
+        self.assertIn("--provider works only with film.json", self.errors.getvalue())
+
     def test_recommendation_explains_itself_and_respects_the_project(self) -> None:
         main(["init", "match", "--content", "sport"])
         project = str(workspace.PROJECTS / "match")
@@ -104,6 +123,17 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("one", self.output.getvalue())
         with self.assertRaises(SystemExit):
             main(["events", "--last", "0"])
+
+    def test_events_show_the_good_lines_and_warn_about_a_damaged_one(self) -> None:
+        log = EventLog(workspace.EVENTS)
+        log.append(Event("render_started", "first"))
+        with log.path.open("a", encoding="utf-8") as handle:
+            handle.write('{"event": "ren\n')
+        log.append(Event("render_finished", "second"))
+        self.assertEqual(main(["events"]), 0)
+        self.assertIn("first", self.output.getvalue())
+        self.assertIn("second", self.output.getvalue())
+        self.assertIn("events.jsonl, line 2", self.errors.getvalue())
 
     def test_events_are_empty_at_first(self) -> None:
         self.assertEqual(main(["events"]), 0)

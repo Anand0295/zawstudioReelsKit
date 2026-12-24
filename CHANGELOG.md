@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Render and doctor quote the motion extra and only suggest an editable install from the kit's source root (#63).
 - A damaged `manifest.json` in the assets ends with one `[FAIL]` line that names the file, the entry and the field, and exit code 2, instead of a Python traceback. `reels ci` reports it as a failed assets check.
 - `reels events` shows the good events when a line of `events.jsonl` is damaged, for example by a power cut, and warns with the file and the line number. The next event starts on a new line after an unfinished one.
+- `reels render` refuses `--provider` for `motion.json` and `--workers` for `film.json` with exit code 2 instead of ignoring them, says which file it renders when a project has both, and its help names the engine each option belongs to.
 
 ## [0.2.0] - 2026-12-23
 

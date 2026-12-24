@@ -74,12 +74,19 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(load_manifest(self.root), records)
 
     def test_system_and_dot_files_are_skipped_and_pruned_from_old_manifest(self) -> None:
-        for rel in ("fonts/.DS_Store", "fonts/.gitkeep", "photos/Thumbs.db", "photos/desktop.ini"):
+        for rel in (
+            "fonts/.DS_Store",
+            "fonts/.gitkeep",
+            "fonts/.cache/x.ttf",
+            "photos/Thumbs.db",
+            "photos/desktop.ini",
+        ):
             touch(self.root / rel)
         save_manifest(
             self.root,
             [
                 AssetRecord("font-.ds_store", "font", "fonts/.DS_Store", "0" * 64),
+                AssetRecord("font-cached", "font", "fonts/.cache/x.ttf", "0" * 64),
                 AssetRecord("photo-thumbs", "photo", "photos/Thumbs.db", "0" * 64),
             ],
         )

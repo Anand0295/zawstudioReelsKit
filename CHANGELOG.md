@@ -4,6 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- `reels assets scan`: skip dotfiles, files inside hidden folders (e.g. `.cache/`), `Thumbs.db`, and `desktop.ini`.
+
 ## [0.2.0] - 2026-12-23
 
 The first published version. It includes 0.1.0, which was never released on its own.

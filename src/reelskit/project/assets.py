@@ -15,8 +15,9 @@ MANIFEST_NAME = "manifest.json"
 IGNORED_FILES = frozenset({"thumbs.db", "desktop.ini"})
 
 
-def _is_ignored_file(path: Path) -> bool:
-    return path.name.startswith(".") or path.name.lower() in IGNORED_FILES
+def _is_ignored_file(path: Path, folder: Path) -> bool:
+    relative_parts = path.relative_to(folder).parts
+    return any(part.startswith(".") for part in relative_parts) or path.name.lower() in IGNORED_FILES
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,7 +116,7 @@ def _files(root: Path) -> list[tuple[str, Path]]:
         (kind, path)
         for kind, folder in folders
         for path in sorted(folder.rglob("*"))
-        if path.is_file() and not _is_ignored_file(path)
+        if path.is_file() and not _is_ignored_file(path, folder)
     ]
 
 
